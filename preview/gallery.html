@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>运行时截图 · Super 戴夫预览</title>
+<link rel="stylesheet" href="shared.css">
+</head>
+<body data-page="gallery.html" data-imgbg="black">
+<header class="topbar"><div class="wrap topbar-in">
+  <a class="brand" href="index.html">Super 戴夫<span class="dot"> · </span>资源预览<small>preview/</small></a>
+  <nav data-nav></nav>
+</div></header>
+
+<main class="wrap">
+  <h1>运行时截图</h1>
+  <p class="sub">来自 <code>tools/shots/</code> 的验收截图，是游戏实际跑起来后的画面。它们不是美术源文件，
+  只是用来对照资源在真实界面里的样子；看单张美术请回「全部资源」页。点击任意截图放大。</p>
+
+  <div class="stats" id="stats"></div>
+  <div class="gallery-grid" id="grid"></div>
+  <div class="empty" id="empty" hidden>
+    <code>tools/shots/</code> 里还没有截图。运行 <code>make shots</code>（或先 <code>npm run build</code> 再 <code>node tools/shots_test.ts</code>）
+    生成截图，然后运行 <code>python3 tools/preview_manifest.py</code> 刷新清单。
+  </div>
+</main>
+
+<dialog id="shot-dialog"><img id="shot-img" alt=""><div class="cap"><span id="shot-cap"></span>
+  <button class="btn" id="shot-close">关闭 ✕</button></div></dialog>
+
+<footer><div class="wrap"></div></footer>
+<script src="manifest.js"></script>
+<script src="shared.js"></script>
+<script>
+(function () {
+  var S = window.PreviewShared, M = S.manifest();
+  var grid = document.getElementById('grid');
+  var shots = M.shots || [];
+  document.getElementById('stats').innerHTML =
+    '<div class="stat"><b>' + shots.length + '</b><span>张截图</span></div>' +
+    '<div class="stat"><b>' + S.fmtBytes(shots.reduce(function (s, x) { return s + x.bytes; }, 0)) + '</b><span>截图总体积</span></div>';
+  document.getElementById('empty').hidden = shots.length > 0;
+
+  var dlg = document.getElementById('shot-dialog');
+  shots.forEach(function (s) {
+    var fig = document.createElement('figure');
+    var sizeTxt = s.size ? s.size.w + '×' + s.size.h : '尺寸未知';
+    fig.innerHTML = '<img loading="lazy" src="' + S.esc(s.src) + '" alt="' + S.esc(s.file) + '">' +
+      '<figcaption><span>' + S.esc(s.file) + '</span><span>' + sizeTxt + ' · ' + S.fmtBytes(s.bytes) + '</span></figcaption>';
+    fig.addEventListener('click', function () {
+      document.getElementById('shot-img').src = s.src;
+      document.getElementById('shot-cap').textContent = s.file + ' · ' + sizeTxt + ' · ' + S.fmtBytes(s.bytes);
+      if (typeof dlg.showModal === 'function') dlg.showModal(); else dlg.setAttribute('open', '');
+    });
+    grid.appendChild(fig);
+  });
+  document.getElementById('shot-close').addEventListener('click', function () { dlg.close(); });
+  dlg.addEventListener('click', function (e) {
+    var r = dlg.getBoundingClientRect();
+    if (!(e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom)) dlg.close();
+  });
+})();
+</script>
+</body>
+</html>

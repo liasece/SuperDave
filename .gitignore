@@ -1,0 +1,23 @@
+# 操作系统与编辑器残留
+.DS_Store
+*.swp
+*~
+
+# 依赖与构建残留
+node_modules/
+.venv/
+
+# 工具运行残留（全部可再生，不进仓库）
+__pycache__/
+*.py[cod]
+*.log
+
+# 构建与验收中间产物（全部可再生，由 Vite 与 tools/*.ts 重新生成）。
+# dist/ 整体是产物目录（单文件版 dave-demo.html），要玩或分发就本地跑
+# npm run build；2026-12-10 起不再跟踪其中任何文件，历史里的副本也已清除。
+dist/
+tools/shots/
+# 离线渲染页的浏览器打包中间产物（由 render.ts 启动时用 esbuild 再生成）。
+tools/render3d/render-page.bundle.js
+# 离线渲染自测会覆盖 rendered.json；只有完整渲染清单时才有提交价值，所以本地样本不进仓库。
+tools/render3d/rendered.json

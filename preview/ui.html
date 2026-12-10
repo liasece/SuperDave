@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>UI 图标预览 · Super 戴夫</title>
+<link rel="stylesheet" href="shared.css">
+</head>
+<body data-page="ui.html" data-imgbg="checker">
+<header class="topbar"><div class="wrap topbar-in">
+  <a class="brand" href="index.html">Super 戴夫<span class="dot"> · </span>资源预览<small>preview/</small></a>
+  <nav data-nav></nav>
+</div></header>
+
+<main class="wrap">
+  <h1>UI 图标预览</h1>
+  <p class="sub">全部界面图标与寿司图。图标源图是 32×32 格，游戏里大多画成 18px（HUD 小图标）、44–46px（商店与武器卡）
+  或图鉴里居中尺寸的展示，这里可以用上方工具栏的尺寸按钮把全部图标切到同一真实像素档核对可读性；
+  再放大到 64px 是为了看方块边缘与描边。寿司图源图是 48×24 格，单列在最后一组。</p>
+
+  <div class="toolbar">
+    <input type="search" id="q" placeholder="搜索图标名，如 氧气 / harpoon / knife…">
+    <span id="size-chips">
+      <button class="chip" data-size="18">18px · HUD</button>
+      <button class="chip" data-size="24">24px</button>
+      <button class="chip on" data-size="32">32px · 源图原尺寸</button>
+      <button class="chip" data-size="46">46px · 商店卡</button>
+      <button class="chip" data-size="64">64px · 放大核对</button>
+    </span>
+    <span class="spacer"></span>
+    <span id="bg-chips">
+      <button class="chip on" data-imgbg-set="checker">棋盘底</button>
+      <button class="chip" data-imgbg-set="white">白底</button>
+      <button class="chip" data-imgbg-set="black">黑底</button>
+      <button class="chip" data-imgbg-set="deep">深海底</button>
+    </span>
+    <span class="result-count" id="result-count"></span>
+  </div>
+
+  <div id="groups"></div>
+
+  <div class="note">
+    <b>尺寸与数据的对应关系</b>：每个图标在 <code>src/js/data.js</code> 里都有正式条目名（武器、护符、材料、作物、工具等），
+    清单生成器把这些名字反查进了每个资源的「在数据里的名字」，详情弹窗里可以直接核对。
+    护符的 8 种吊坠共用同一张 <code>icon_amulet.svg</code>，材料共用 <code>icon_material.svg</code>，
+    作物共用 <code>icon_crop.svg</code>，迷你游戏共用 <code>icon_mini.svg</code>，这是当前的设计而非漏登记。
+  </div>
+</main>
+
+<footer><div class="wrap"></div></footer>
+<script src="manifest.js"></script>
+<script src="shared.js"></script>
+<script>
+(function () {
+  var S = window.PreviewShared, M = S.manifest();
+  var displaySize = 32;
+  var q = '';
+  var icons = M.assets.filter(function (a) { return a.cat === 'ui' && a.stem.indexOf('sushi_') !== 0; });
+  var sushis = M.assets.filter(function (a) { return a.cat === 'ui' && a.stem.indexOf('sushi_') === 0; });
+
+  function matches(a) {
+    if (!q) return true;
+    return (a.key + ' ' + a.file + ' ' + a.name + ' ' + (a.usage || []).join(' ')).toLowerCase().indexOf(q) >= 0;
+  }
+  function iconCard(a, px) {
+    var el = document.createElement('article');
+    el.className = 'card clickable';
+    el.innerHTML =
+      '<div class="imgbox" style="min-height:' + (px + 24) + 'px">' +
+      '<img loading="lazy" src="' + S.esc(a.src) + '" alt="' + S.esc(a.name) + '" class="icon-size-row" style="width:' + px + 'px;height:' + px + 'px"></div>' +
+      '<div><div class="name">' + S.esc(a.name) + '</div><div class="meta">' +
+      '<span class="file">' + S.esc(a.file) + '</span>' +
+      '<span>' + (a.vbW || '?') + '×' + (a.vbH || '?') + ' 格 · ' + S.fmtBytes(a.bytes) +
+      (a.usage && a.usage.length ? '<br>数据里叫「' + S.esc(a.usage.join('、')) + '」' : '') + '</span>' +
+      '</div></div>';
+    el.addEventListener('click', function () { S.openAssetDetail(a.key); });
+    return el;
+  }
+
+  var host = document.getElementById('groups');
+  function render() {
+    host.innerHTML = '';
+    var shown = 0;
+    function section(title, desc, list, pxFn) {
+      var vis = list.filter(matches);
+      if (!vis.length) return;
+      shown += vis.length;
+      var sec = document.createElement('section');
+      sec.innerHTML = '<h2>' + S.esc(title) + '<span class="count">' + vis.length + ' 个 · ' + S.esc(desc) + '</span></h2>' +
+        '<div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(170px,1fr))"></div>';
+      var g = sec.querySelector('.grid');
+      vis.forEach(function (a) { g.appendChild(iconCard(a, pxFn(a))); });
+      host.appendChild(sec);
+    }
+    section('系统图标', '氧气、金钱、武器、工具与各面板入口', icons, function () { return displaySize; });
+    section('寿司', '48×24 格，按 2 倍源图尺寸展示以便核对切面', sushis, function () { return 96; });
+    document.getElementById('result-count').textContent = '显示 ' + shown + ' 个';
+    if (!shown) {
+      host.innerHTML = '<div class="empty">没有符合条件的图标，换个关键词试试。</div>';
+    }
+  }
+
+  document.getElementById('size-chips').addEventListener('click', function (e) {
+    var btn = e.target.closest('[data-size]');
+    if (!btn) return;
+    displaySize = parseInt(btn.dataset.size, 10) || 32;
+    S.$$('.chip', this).forEach(function (b) { b.classList.toggle('on', b === btn); });
+    render();
+  });
+  document.getElementById('q').addEventListener('input', function (e) {
+    q = e.target.value.trim().toLowerCase();
+    render();
+  });
+  S.bindImgBg(document.getElementById('bg-chips'));
+  render();
+})();
+</script>
+</body>
+</html>

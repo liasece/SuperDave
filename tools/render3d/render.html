@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>离线三维渲染 · Super 戴夫</title>
+<style>
+  html, body { margin:0; padding:0; background:#0e1621; color:#dcecf7; font-family:system-ui,sans-serif; }
+  #app { width:960px; margin:16px auto; }
+  #viewport { width:960px; height:600px; position:relative; border:1px solid #24384a; }
+  canvas { display:block; }
+  #status { font:12px ui-monospace,monospace; color:#7fd4ff; margin-top:8px; white-space:pre-wrap; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="viewport"></div>
+  <div id="status">starting…</div>
+</div>
+<!-- 本页脚本由 render.ts 启动前用 esbuild 打包生成；直接打开本文件时若缺少
+     bundle，请先运行 node tools/render3d/render.ts --selftest 生成。 -->
+<script type="module" src="./render-page.bundle.js"></script>
+</body>
+</html>

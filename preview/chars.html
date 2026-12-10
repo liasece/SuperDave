@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>角色预览 · Super 戴夫</title>
+<link rel="stylesheet" href="shared.css">
+</head>
+<body data-page="chars.html" data-imgbg="checker">
+<header class="topbar"><div class="wrap topbar-in">
+  <a class="brand" href="index.html">Super 戴夫<span class="dot"> · </span>资源预览<small>preview/</small></a>
+  <nav data-nav></nav>
+</div></header>
+
+<main class="wrap">
+  <h1>角色预览</h1>
+  <p class="sub">每个角色并排显示两张图：左边是源图放大后的样子（统一高度，方便看细节），右边是它在游戏里被画出来的实际尺寸。
+  两张比例不一致是正常的，因为源图格数与游戏绘制像素不是同一个数字，例如潜水中的戴夫源图是 40×32 格、画出来是 120×96px。</p>
+
+  <div id="groups"></div>
+
+  <div class="note">
+    <b>尺寸从哪来</b>：游戏内尺寸由清单生成器从玩法源码解析（<code>diving.js</code> 的戴夫本体、
+    <code>restaurant.js</code> 的厨师与顾客、村庄 NPC 的基准绘制框）。改了游戏里的绘制常量后重跑
+    <code>python3 tools/preview_manifest.py</code>，本页就会跟着更新。站立戴夫主要用作对话界面的头像立绘，
+    按界面容器的大小缩放，所以没有固定像素档，这里按 120px 高展示。
+  </div>
+</main>
+
+<footer><div class="wrap"></div></footer>
+<script src="manifest.js"></script>
+<script src="shared.js"></script>
+<script>
+(function () {
+  var S = window.PreviewShared, M = S.manifest();
+  var GROUPS = [
+    ['戴夫（多状态共用同一身体档案）', 'dave_diving,dave_daily_front,dave_chef_front', '潜泳、日常立绘与帮厨三种状态；行走/站立是同一状态模型上的两段动画，见 3D 查看器的状态筛选'],
+    ['寿司店相关人物', 'customer_a_daily,customer_b_daily,customer_c_daily,bancho_daily,duff_daily', '顾客三档（耐心 22–30 秒）与原作新增班乔（墨镜主厨）、达飞（金发武器商）'],
+    ['鲛人村 NPC', 'smith_daily,kobura_daily,elder_daily', '正面站立绘于村庄场景；可布拉白发不戴厨师帽，铁匠为带病工装'],
+  ];
+  var NOTES = {
+    dave_diving: '横向游泳，游戏内按 120×96px 绘制，会随朝向在水平方向翻转。',
+    dave_daily_front: '日常开襟衬衫立绘，用于对话头像（72×72）；圆肚子与嘴周围山羊胡是识别点。',
+    dave_chef_front: '项目定制帮厨状态（原作主厨是班乔）：低厨师帽加红三角巾，按 176×240px 绘制。',
+    customer_a_daily: '中年女上班族，发髻珊瑚上衣，耐心 26 秒，小费系数 1.0。',
+    customer_b_daily: '年轻女游客，最瘦一档长黑发浅蓝上衣，耐心 22 秒，小费系数 1.2。',
+    customer_c_daily: '豪爽大叔，最宽一档红棒球帽绿外衣，耐心 30 秒，小费系数 0.9。',
+    bancho_daily: '原作主厨班乔：深肤色、墨镜、金边框、白高厨师帽、宽厚躯干。',
+    duff_daily: '原作武器商达飞：金发、全场最大肚子与最圆脸，无胡须无围裙。',
+    smith_daily: '鲛人村铁匠（杜瓦功能位）：偏瘦带短须、灰绿工装加皮围裙、常年带病咳嗽。',
+    kobura_daily: '可布拉：出资人，白发整头是第一识别点（不再戴厨师帽），橙色上衣。',
+    elder_daily: '村长：高瘦、长白须垂胸、紫长袍拄杖。',
+  };
+  var byKey = S.assetByKey();
+
+  var host = document.getElementById('groups');
+  GROUPS.forEach(function (g) {
+    var stems = g[1].split(',');
+    var sec = document.createElement('section');
+    sec.innerHTML = '<h2>' + S.esc(g[0]) + '<span class="count">' + S.esc(g[2]) + '</span></h2>';
+    var grid = document.createElement('div');
+    grid.className = 'grid';
+    grid.style.gridTemplateColumns = 'repeat(auto-fill,minmax(300px,1fr))';
+    stems.forEach(function (stem) {
+      var a = byKey['chars:' + stem];
+      if (!a) return;
+      var gs = a.gameScale;
+      var gameW = gs ? gs.w : 120;
+      var gameH = gs ? gs.h : Math.round(120 * (a.vbH || 60) / (a.vbW || 44));
+      var el = document.createElement('article');
+      el.className = 'card clickable';
+      el.innerHTML =
+        '<div class="scale-compare">' +
+        '<div class="frame"><span>源图 ' + (a.vbW || '?') + '×' + (a.vbH || '?') + ' 格 · 放大</span>' +
+        '<img loading="lazy" src="' + S.esc(a.src) + '" alt="' + S.esc(a.name) + '" style="height:190px;width:auto"></div>' +
+        '<div class="frame"><span>游戏内 ' + gameW + '×' + gameH + 'px' + (gs ? '' : '（约）') + '</span>' +
+        '<img loading="lazy" src="' + S.esc(a.src) + '" alt="" style="width:' + gameW + 'px;height:' + gameH + 'px;object-fit:contain"></div>' +
+        '</div>' +
+        '<div><div class="name">' + S.esc(a.name) + '</div>' +
+        '<div class="meta"><span class="file">' + S.esc(a.path) + '</span>' +
+        '<span>' + S.esc(NOTES[stem] || '') + '</span>' +
+        '<span>' + S.fmtBytes(a.bytes) + ' · ' + a.rects + ' rect · ' + a.colorCount + ' 色</span></div></div>';
+      el.addEventListener('click', function () { S.openAssetDetail(a.key); });
+      grid.appendChild(el);
+    });
+    sec.appendChild(grid);
+    host.appendChild(sec);
+  });
+})();
+</script>
+</body>
+</html>

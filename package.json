@@ -1,0 +1,38 @@
+{
+  "name": "super-dave",
+  "version": "0.1.0",
+  "private": false,
+  "type": "module",
+  "description": "Super 戴夫（潜水员戴夫 DAVE THE DIVER 复刻超集）。构建链：Vite + Vue + TypeScript，产物为单个 HTML 文件（file:// 双击即玩、零外部资源）。验收脚本只用 Node 内置模块与本机 Playwright 缓存中的 headless shell，因此 Playwright 不作为 npm 依赖安装（公开版说明：本仓库为《潜水员戴夫》非商业复刻学习项目，与原作权利方无关，详见 README 许可证说明），版本钉子写在本文件的 playwrightBrowerBuild 字段并由 README 的验收节引用。",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "typecheck": "vue-tsc --noEmit -p tsconfig.json",
+    "preview": "vite preview",
+    "render3d": "node tools/render3d/render.ts --all",
+    "render3d:check": "node tools/render3d/render.ts --selftest",
+    "manifest": "node tools/preview_manifest.ts"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "three": "0.160.0",
+    "vue": "3.5.13"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "@types/three": "0.160.0",
+    "@vitejs/plugin-vue": "5.2.4",
+    "typescript": "5.9.3",
+    "vite": "6.3.5",
+    "vite-plugin-singlefile": "2.2.0",
+    "vue-tsc": "2.2.12"
+  },
+  "playwrightBrowerBuild": {
+    "chromiumHeadlessShellRevision": 1243,
+    "playwrightVersion": "1.63.0",
+    "note": "revision 1243 由 Playwright 1.63.0 安装（Chromium 153.0.8010.12）。安装命令：npx playwright@1.63.0 install chromium ；脚本通过 tools/shell.ts 自动发现缓存中版本号最高的一个 shell，环境变量 DAVE_SHELL 可覆盖。升级 Playwright 时须同步更新本字段与 README「验收」一节。"
+  },
+  "license": "MIT"
+}

@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>场景预览 · Super 戴夫</title>
+<link rel="stylesheet" href="shared.css">
+</head>
+<body data-page="scene.html" data-imgbg="checker">
+<header class="topbar"><div class="wrap topbar-in">
+  <a class="brand" href="index.html">Super 戴夫<span class="dot"> · </span>资源预览<small>preview/</small></a>
+  <nav data-nav></nav>
+</div></header>
+
+<main class="wrap">
+  <h1>场景预览</h1>
+  <p class="sub">全部场景资源在这里全幅展开：三张海域背景直接按游戏里一屏的铺法看，海底条带可以横向滚动检查左右衔接，
+  寿司店白天与夜晚可以用滑杆做对照，渔船是透明底单体图，放在棋盘底上看轮廓。</p>
+
+  <div id="host"></div>
+
+  <div class="note">
+    场景文件普遍是满幅画面，源文件从几万字节到约 500KB 不等，这是 1280×720 或 3840×300 满屏纹理的正常体积，
+    不算超出美术规范的单文件上限，理由记录在 <code>docs/spec/ASSETS.md</code> 第 8 条。
+  </div>
+</main>
+
+<footer><div class="wrap"></div></footer>
+<script src="manifest.js"></script>
+<script src="shared.js"></script>
+<script>
+(function () {
+  var S = window.PreviewShared, M = S.manifest(), byKey = S.assetByKey();
+  var ZONE_USE = {
+    bg_shallow: '浅海（0–220m）的潜水背景，见 data.js 的 zones 表',
+    bg_mid: '中海（220–560m）的潜水背景',
+    bg_deep: '深海（560–950m）的潜水背景',
+    bg_seafloor: '横向 3840×300 条带，在潜水世界底部平铺，左右边缘需要能衔接',
+    boat: '水面上的渔船，出现在出潜与氧气回复场景（diving.js 按 260×170px 绘制）',
+    restaurant_day: '寿司店白天的室内全景',
+    restaurant_night: '寿司店夜晚营业时的室内全景，等下图滑杆对照看暖灯与窗外',
+  };
+  function cap(a) {
+    return '<b>' + S.esc(a.name) + '</b><span class="file" style="color:var(--accent)">' + S.esc(a.path) + '</span>' +
+      '<span>viewBox ' + S.esc(a.viewBox || '-') + '</span><span>' + S.fmtBytes(a.bytes) +
+      ' · ' + a.rects + ' rect · ' + a.colorCount + ' 色</span><span>' + S.esc(ZONE_USE[a.stem] || '') + '</span>' +
+      '<a href="#" data-open="' + S.esc(a.key) + '">看详情</a>';
+  }
+  function fig(a, cls, imgAttrs) {
+    var f = document.createElement('figure');
+    f.className = 'scene-fig ' + (cls || '');
+    f.innerHTML = '<img loading="lazy" src="' + S.esc(a.src) + '" alt="' + S.esc(a.name) + '" ' + (imgAttrs || '') + '>' +
+      '<figcaption>' + cap(a) + '</figcaption>';
+    return f;
+  }
+
+  var host = document.getElementById('host');
+
+  var sec1 = document.createElement('section');
+  sec1.innerHTML = '<h2>海域背景<span class="count">全幅 1280×720，按游戏内实际铺法展示</span></h2>';
+  ['bg_shallow', 'bg_mid', 'bg_deep'].forEach(function (stem) {
+    var a = byKey['scene:' + stem];
+    if (a) sec1.appendChild(fig(a));
+  });
+  host.appendChild(sec1);
+
+  var sec2 = document.createElement('section');
+  sec2.innerHTML = '<h2>海底条带<span class="count">3840×300，可向右滚动到尽头检查衔接</span></h2>';
+  var seafloor = byKey['scene:bg_seafloor'];
+  if (seafloor) {
+    var wrap = document.createElement('div');
+    wrap.className = 'hscroll scene-fig';
+    wrap.innerHTML = '<img loading="lazy" src="' + S.esc(seafloor.src) + '" alt="' + S.esc(seafloor.name) + '">' +
+      '<figcaption>' + cap(seafloor) + '</figcaption>';
+    sec2.appendChild(wrap);
+  }
+  host.appendChild(sec2);
+
+  var sec3 = document.createElement('section');
+  sec3.innerHTML = '<h2>寿司店 · 日夜对比<span class="count">拖动滑杆在白天与夜晚之间切换上层画面</span></h2>' +
+    '<p class="desc">底图是白天，上层盖着夜晚并按滑杆裁剪。仓库里两张文件各自完整，这里只是方便并排核对暖灯、窗外与吧台色调的差异。</p>';
+  var day = byKey['scene:restaurant_day'], night = byKey['scene:restaurant_night'];
+  if (day && night) {
+    var box = document.createElement('div');
+    box.className = 'compare-wrap';
+    box.innerHTML = '<img src="' + S.esc(day.src) + '" alt="寿司店白天">' +
+      '<div class="top-img" id="cmp-top"><img src="' + S.esc(night.src) + '" alt="寿司店夜晚"></div>';
+    sec3.appendChild(box);
+    var range = document.createElement('input');
+    range.type = 'range'; range.min = 0; range.max = 100; range.value = 55;
+    range.className = 'compare-scale';
+    range.setAttribute('aria-label', '日夜对比滑杆');
+    var top = box.querySelector('#cmp-top');
+    function applyCmp() { top.style.width = range.value + '%'; }
+    range.addEventListener('input', applyCmp);
+    sec3.appendChild(range);
+    var capRow = document.createElement('div');
+    capRow.style.cssText = 'display:flex;gap:16px;flex-wrap:wrap;font-size:12.5px;color:var(--dim);margin-bottom:14px';
+    capRow.innerHTML = '<span>左 / 上层被裁到的部分是<b style="color:var(--txt)">夜晚</b>（' + S.fmtBytes(night.bytes) + '）</span>' +
+      '<span>右 / 底图是<b style="color:var(--txt)">白天</b>（' + S.fmtBytes(day.bytes) + '）</span>' +
+      '<a href="#" data-open="' + S.esc(day.key) + '">白天详情</a><a href="#" data-open="' + S.esc(night.key) + '">夜晚详情</a>';
+    sec3.appendChild(capRow);
+    applyCmp();
+  }
+  host.appendChild(sec3);
+
+  var sec4 = document.createElement('section');
+  sec4.innerHTML = '<h2>渔船<span class="count">透明底单体，棋盘底显示轮廓</span></h2>';
+  var boat = byKey['scene:boat'];
+  if (boat) {
+    var bf = fig(boat);
+    bf.querySelector('img').style.cssText = 'width:min(640px,100%);margin:18px auto;background:repeating-conic-gradient(#1b2b3a 0% 25%, #14202c 0% 50%) 0 0/16px 16px';
+    sec4.appendChild(bf);
+  }
+  host.appendChild(sec4);
+
+  host.addEventListener('click', function (e) {
+    var link = e.target.closest('[data-open]');
+    if (!link) return;
+    e.preventDefault();
+    S.openAssetDetail(link.dataset.open);
+  });
+})();
+</script>
+</body>
+</html>

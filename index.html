@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>潜水员戴夫 demo · 蓝洞寿司之味</title>
+</head>
+<body>
+<!-- Vite 根入口（重构过渡期）：结构与旧 src/index.html 完全一致——
+     #game-root 里 canvas 与 #ui-layer 平级，这就是 Vue 只接管覆盖层、
+     不碰游戏场景层的落点。 -->
+<div id="game-root">
+  <canvas id="game-canvas" width="1280" height="720"></canvas>
+  <div id="ui-layer"></div>
+</div>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>

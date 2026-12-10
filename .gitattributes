@@ -1,0 +1,9 @@
+# 文本文件统一 LF；图片与压缩包按二进制处理，避免换行符转换损坏内容。
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.ico binary
+*.zstd binary

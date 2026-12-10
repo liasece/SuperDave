@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>鱼类图鉴预览 · Super 戴夫</title>
+<link rel="stylesheet" href="shared.css">
+</head>
+<body data-page="fish.html" data-imgbg="checker">
+<header class="topbar"><div class="wrap topbar-in">
+  <a class="brand" href="index.html">Super 戴夫<span class="dot"> · </span>资源预览<small>preview/</small></a>
+  <nav data-nav></nav>
+</div></header>
+
+<main class="wrap">
+  <h1>鱼类图鉴预览</h1>
+  <p class="sub">按海域分组的全部鱼类。默认每张卡片衬在该海域真实背景图上，方便看贴图在游戏水色里的辨识度；
+  关掉「海域背景」就回到统一底色核对鱼体本身。价格、稀有度、行为与降落描述都直接读自鱼种表，
+  也就是 <code>src/js/data.js</code> 里 <code>DATA.fish</code> 的当前值。</p>
+
+  <div class="toolbar">
+    <span id="zone-chips"></span>
+    <label><input type="checkbox" id="use-zone" checked> 海域背景底</label>
+    <span class="spacer"></span>
+    <label>卡片大小 <input type="range" id="zoom" min="170" max="360" value="220" step="10"></label>
+    <span class="result-count" id="result-count"></span>
+  </div>
+
+  <div id="groups"></div>
+
+  <div class="note">
+    <b>关于 Boss</b>：巨镰帝王蟹与巨齿鲨有独立的 <code>fish/</code> 贴图，列在这里的 Boss 组。
+    另两个 Boss——三阶段巨奇虾与限定大白鲨——在 <code>diving.js</code> 的 Boss 配置里共用其他鱼的战利品贴图，
+    它们本身没有单独的鱼文件，所以不会出现在本页。稀有度档位对应的游戏内绘制宽为
+    1 星 84px、2 星 120px、3 星 165px、4 星 210px（Boss 为 430px 起），清单生成时已按源码解析进每条鱼。
+  </div>
+</main>
+
+<footer><div class="wrap"></div></footer>
+<script src="manifest.js"></script>
+<script src="shared.js"></script>
+<script>
+(function () {
+  var S = window.PreviewShared, M = S.manifest();
+  var byKey = S.assetByKey();
+  var ZONES = [
+    ['shallow', '浅海', 'scene:bg_shallow', '0–220m，珊瑚礁与练手鱼群'],
+    ['mid', '中海', 'scene:bg_mid', '220–560m，沉船与岩柱之间'],
+    ['deep', '深海', 'scene:bg_deep', '560–950m，黑暗高压与稀有鱼'],
+    ['boss', 'Boss 专属', null, '体型与普通鱼不是同一档，单独成组避免误读比例'],
+  ];
+  var BEHAVIOR_CN = { swim: '巡游', hover: '悬停', dash: '冲刺' };
+  var ZONE_BG_SRC = {};
+  ZONES.forEach(function (z) { if (z[2] && byKey[z[2]]) ZONE_BG_SRC[z[0]] = byKey[z[2]].src; });
+
+  function fishOf(a) { return a.fish || M.fish[a.stem] || {}; }
+  function inZone(a, zone) {
+    var f = fishOf(a);
+    if (zone === 'boss') return !!f.boss;
+    if (f.boss) return false;
+    return (f.zone || '') === zone;
+  }
+
+  var activeZone = new URLSearchParams(location.search).get('zone') || 'all';
+  var chipsEl = document.getElementById('zone-chips');
+  chipsEl.innerHTML = [['all', '全部']].concat(ZONES.map(function (z) { return [z[0], z[1]]; })).map(function (c) {
+    var n = c[0] === 'all' ? M.assets.filter(function (a) { return a.cat === 'fish'; }).length
+      : M.assets.filter(function (a) { return a.cat === 'fish' && inZone(a, c[0]); }).length;
+    return '<button class="chip' + (activeZone === c[0] ? ' on' : '') + '" data-zone="' + c[0] + '">' + c[1] + ' · ' + n + '</button>';
+  }).join(' ');
+  chipsEl.addEventListener('click', function (e) {
+    var btn = e.target.closest('[data-zone]');
+    if (!btn) return;
+    activeZone = btn.dataset.zone;
+    S.$$('.chip', chipsEl).forEach(function (b) { b.classList.toggle('on', b === btn); });
+    render();
+  });
+
+  function fishCard(a) {
+    var f = fishOf(a);
+    var el = document.createElement('article');
+    el.className = 'card clickable fish-card use-zone';
+    el.dataset.key = a.key;
+    var bgSrc = f.boss ? (ZONE_BG_SRC[fishOf(a).zone] || ZONE_BG_SRC.deep) : ZONE_BG_SRC[f.zone];
+    el.innerHTML =
+      (bgSrc ? '<div class="zonebg"><img loading="lazy" src="' + S.esc(bgSrc) + '" alt=""></div>' : '') +
+      '<div class="imgbox"><img loading="lazy" src="' + S.esc(a.src) + '" alt="' + S.esc(a.name) + '"></div>' +
+      '<div class="body"><div class="name">' + S.esc(a.name) +
+      (f.boss ? ' <span class="tag red">BOSS</span>' : '') + '</div>' +
+      '<div class="meta">' +
+      '<span class="row"><span class="stars" title="稀有度 ' + f.rarity + '">' + S.stars(f.rarity) + '</span>' +
+      '<span class="tag blue">' + Number(f.price || 0).toLocaleString('zh-CN') + ' 円</span>' +
+      '<span class="tag">' + S.esc(BEHAVIOR_CN[f.behavior] || f.behavior || '') + '</span>' +
+      (f.damage ? '<span class="tag red">接触伤害 ' + f.damage + '</span>' : '') + '</span>' +
+      '<span>' + S.esc(f.desc || '') + '</span>' +
+      '<span class="file">' + S.esc(a.file) + ' · ' + (a.vbW || '?') + '×' + (a.vbH || '?') + ' 格' +
+      (a.gameScale ? ' · 游戏内 ' + a.gameScale.w + '×' + a.gameScale.h + 'px' : '') + '</span>' +
+      '</div></div>';
+    el.addEventListener('click', function () { S.openAssetDetail(a.key); });
+    return el;
+  }
+
+  var groupsEl = document.getElementById('groups');
+  function render() {
+    groupsEl.innerHTML = '';
+    var total = 0;
+    ZONES.forEach(function (z) {
+      if (activeZone !== 'all' && activeZone !== z[0]) return;
+      var list = M.assets.filter(function (a) { return a.cat === 'fish' && inZone(a, z[0]); });
+      if (!list.length) return;
+      total += list.length;
+      var sec = document.createElement('section');
+      sec.innerHTML = '<h2>' + S.esc(z[1]) + '<span class="count">' + list.length + ' 种 · ' + S.esc(z[3]) + '</span></h2>' +
+        '<div class="grid"></div>';
+      var g = sec.querySelector('.grid');
+      g.style.gridTemplateColumns = 'repeat(auto-fill,minmax(220px,1fr))';
+      list.forEach(function (a) { g.appendChild(fishCard(a)); });
+      groupsEl.appendChild(sec);
+    });
+    document.getElementById('result-count').textContent = '显示 ' + total + ' 种';
+  }
+  document.getElementById('use-zone').addEventListener('change', function (e) {
+    S.$$('.zonebg').forEach(function (el) { el.style.display = e.target.checked ? '' : 'none'; });
+  });
+  var zoom = document.getElementById('zoom');
+  zoom.addEventListener('input', function () {
+    S.$$('.grid', groupsEl).forEach(function (g) {
+      g.style.gridTemplateColumns = 'repeat(auto-fill,minmax(' + zoom.value + 'px,1fr))';
+    });
+  });
+  render();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>全部资源 · Super 戴夫预览</title>
+<link rel="stylesheet" href="shared.css">
+</head>
+<body data-page="assets.html" data-imgbg="checker">
+<header class="topbar"><div class="wrap topbar-in">
+  <a class="brand" href="index.html">Super 戴夫<span class="dot"> · </span>资源预览<small>preview/</small></a>
+  <nav data-nav></nav>
+</div></header>
+
+<main class="wrap">
+  <h1>全部资源</h1>
+  <p class="sub">全部 SVG 美术资源在一页里，按类别、文件名、中文名搜索。点击卡片打开详情：大图、画布格数、体积、用色、
+  游戏内实际绘制尺寸（清单生成时从游戏源码解析）与源文件路径。切换图片底色可以检查透明边与真实观感。</p>
+
+  <div class="toolbar" id="toolbar">
+    <input type="search" id="q" placeholder="搜索文件名 / 中文名 / key，如 sardine、沙丁鱼、ui:icon…">
+    <span id="cat-chips"></span>
+    <select id="sort" title="排序方式">
+      <option value="cat">按类别与名称</option>
+      <option value="bytes">按体积从大到小</option>
+      <option value="rects">按 rect 数从多到少</option>
+      <option value="colors">按用色从多到少</option>
+    </select>
+    <span class="spacer"></span>
+    <label>卡片大小 <input type="range" id="zoom" min="130" max="340" value="190" step="10"></label>
+    <span id="bg-chips">
+      <button class="chip on" data-imgbg-set="checker">棋盘底</button>
+      <button class="chip" data-imgbg-set="white">白底</button>
+      <button class="chip" data-imgbg-set="black">黑底</button>
+      <button class="chip" data-imgbg-set="deep">深海底</button>
+    </span>
+    <span class="result-count" id="result-count"></span>
+  </div>
+
+  <div class="grid" id="grid"></div>
+  <div class="empty" id="empty" hidden>
+    没有符合条件的资源。如果是刚新增的文件，请先运行 <code>python3 tools/preview_manifest.py</code> 重新登记，
+    再刷新本页。
+  </div>
+
+  <div class="note">
+    <b>找不到某个文件时先想想它登记了没</b>：本页只展示清单 <code>preview/manifest.js</code> 里登记过的资源，
+    而清单由生成器扫描 <code>src/assets/</code> 得到。改图不需要重跑（图片直引源文件），但新增或删除文件后需要重跑。
+    资源规范与每类画布格数见 <code>docs/spec/ASSETS.md</code>。
+  </div>
+</main>
+
+<footer><div class="wrap"></div></footer>
+<script src="manifest.js"></script>
+<script src="shared.js"></script>
+<script>
+(function () {
+  var S = window.PreviewShared, M = S.manifest();
+  var CATS = [
+    ['all', '全部'], ['chars', '角色'], ['fish', '鱼'], ['scene', '场景'], ['ui', 'UI'],
+  ];
+  var params = new URLSearchParams(location.search);
+  var state = {
+    cat: params.get('cat') || 'all',
+    q: (params.get('q') || '').toLowerCase(),
+    sort: params.get('sort') || 'cat',
+  };
+
+  var chipsEl = document.getElementById('cat-chips');
+  function countOf(cat) {
+    return cat === 'all' ? M.assets.length : M.assets.filter(function (a) { return a.cat === cat; }).length;
+  }
+  chipsEl.innerHTML = CATS.map(function (c) {
+    return '<button class="chip' + (state.cat === c[0] ? ' on' : '') + '" data-cat="' + c[0] + '">' +
+      c[1] + ' · ' + countOf(c[0]) + '</button>';
+  }).join(' ');
+  chipsEl.addEventListener('click', function (e) {
+    var btn = e.target.closest('[data-cat]');
+    if (!btn) return;
+    state.cat = btn.dataset.cat;
+    S.$$('.chip', chipsEl).forEach(function (b) { b.classList.toggle('on', b === btn); });
+    render();
+  });
+
+  var qEl = document.getElementById('q');
+  qEl.value = params.get('q') || '';
+  qEl.addEventListener('input', function () { state.q = qEl.value.trim().toLowerCase(); render(); });
+  var sortEl = document.getElementById('sort');
+  sortEl.value = state.sort;
+  sortEl.addEventListener('change', function () { state.sort = sortEl.value; render(); });
+
+  var grid = document.getElementById('grid');
+  function matches(a) {
+    if (state.cat !== 'all' && a.cat !== state.cat) return false;
+    if (!state.q) return true;
+    var hay = (a.key + ' ' + a.file + ' ' + a.name + ' ' + (a.usage || []).join(' ')).toLowerCase();
+    return hay.indexOf(state.q) >= 0;
+  }
+  function sorted(list) {
+    var out = list.slice();
+    if (state.sort === 'bytes') out.sort(function (x, y) { return y.bytes - x.bytes; });
+    else if (state.sort === 'rects') out.sort(function (x, y) { return y.rects - x.rects; });
+    else if (state.sort === 'colors') out.sort(function (x, y) { return y.colorCount - x.colorCount; });
+    else out.sort(function (x, y) { return (x.cat + x.stem).localeCompare(y.cat + y.stem); });
+    return out;
+  }
+  function render() {
+    var list = sorted(M.assets.filter(matches));
+    grid.innerHTML = '';
+    list.forEach(function (a) { grid.appendChild(S.assetCard(a)); });
+    document.getElementById('empty').hidden = list.length > 0;
+    document.getElementById('result-count').textContent = '显示 ' + list.length + ' / ' + M.assets.length;
+  }
+  S.bindZoom(document.getElementById('zoom'), grid);
+  S.bindImgBg(document.getElementById('bg-chips'));
+  render();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,762 @@
+/* =====================================================================
+ * style.css — dave-demo 全部界面样式
+ *
+ * 约定：JS 侧（ui.js）只允许使用本文件定义的 class（见 GAME_SPEC.md），
+ * 所以这里按「覆盖层基类 → HUD → 对话框 → Toast → 各 modal → 标题/结局」
+ * 分组维护；改视觉只动这里，不要改 JS。
+ * ===================================================================== */
+
+:root {
+  --sea-deep: #06283d;
+  --sea-mid: #0f4c75;
+  --sea-light: #328cc1;
+  --foam: #e7f6f8;
+  --sand: #f4e1c1;
+  /* 金色纪律（全局管线域裁定，见 docs/CustomDesign/gap500-rulings.md「金色三类对象」）：
+   * 高明黄 #FFD84D 只保留给三类最高优先级对象——捕获卡顶栏（在 DiveHud.vue 内联）、
+   * 营业主按钮（.btn-primary 与餐厅 Canvas 营业键同源，本文件只保留 .btn-primary 一处）、
+   * 警告字与全屏告急反馈。--gold 收窄定义为暖白橙系强调色，不再等同于最高优先级信号；
+   * 价格/计数/段位等常规强调一律回蓝灰底白字，只在总价与胜负结局保留克制的暖色。 */
+  --gold: #e8b34b;
+  --gold-hi: #ffd84d;
+  --red: #ff6b6b;
+  --ink: #123;
+  --panel: rgba(8, 32, 48, 0.92);
+  --panel-line: rgba(120, 200, 230, 0.35);
+  /* 斜切角面板基类（全局管线域 #5/#131/#327/#347-349）：原作统一轮廓语言是带切角的
+   * 斜边面板，不是现代圆角。此处定义四档切角量（大面板/卡片/小键/角标格），
+   * 各组件用 clip-path 取对应档；border-radius 只保留给功能性圆形（氧气环、头像圆、
+   * 气泡、星形弹入等本身即圆形的元素），面板轮廓一律走 --cut-*。 */
+  --cut-lg: 18px;
+  --cut-md: 12px;
+  --cut-sm: 8px;
+  --cut-xs: 6px;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body {
+  height: 100%;
+  background: #02141f;
+  color: var(--foam);
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB",
+               "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+  overflow: hidden;
+  user-select: none;
+}
+
+/* ---- 舞台：canvas 固定 1280x720，整体按窗口等比缩放居中 ---- */
+#game-root {
+  position: absolute;
+  left: 50%; top: 50%;
+  width: 1280px; height: 720px;
+  transform-origin: center center;
+  /* JS(main.js) 会按窗口尺寸覆写 transform 完成等比缩放 */
+}
+
+#game-canvas {
+  position: absolute;
+  inset: 0;
+  width: 1280px; height: 720px;
+  background: var(--sea-deep);
+  /* 舞台画布是全屏承载面不是面板：直角与窗口黑边衔接，圆角在全屏时只会露边，退出轮廓语言（#131）。 */
+}
+
+#ui-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;   /* 默认穿透到 canvas，具体元素再打开 */
+}
+#ui-layer > * { pointer-events: auto; }
+/* Vue 根节点在 App.vue 上显式写了 pointer-events:none（与 #ui-layer 的穿透约定一致），
+ * 若只靠 #ui-layer > * 的级联覆盖，行内 none 会让根节点闪烁；
+ * 所以这里按交互语义逐层恢复：在 App 根节点下，纯交互块（overlay/modal、标题/结局/
+ * 暂停/调试导航容器）与需要点任意处推进的对话全屏层统一 pointer-events:auto；
+ * HUD、暗角、转场、吐司、奖励星与 zone banner 不在此列，仍穿透到 canvas。
+ * 这是 Vue 覆盖层能响应的前提：App.vue 的行内 none 会被后代的 auto 覆盖，
+ * 与旧 ui.js/ui2.js 把弹窗挂到 #ui-layer 根下、根节点默认 auto 的行为等价。 */
+#ui-layer .overlay,
+#ui-layer .title-screen,
+#ui-layer .ending-screen,
+#ui-layer .pause-panel,
+#ui-layer .debug-nav {
+  pointer-events: auto;
+}
+/* 对话框推进层：@click 绑在全屏容器上（点任意处推进对话），容器本身必须接事件，
+ * 否则点击落到 canvas 会触发潜水开火/投掷。行内 cursor:pointer 已提示可点。 */
+#ui-layer .dialog-advance-layer {
+  pointer-events: auto;
+}
+/* 调试导航收起态只有图标列宽时，容器本身仍接事件（展开/聚焦靠悬停），
+ * 这里补上容器的点击接收；按钮已各自 auto，不会双响应（按钮点击冒泡到导航容器无监听）。 */
+/* 纯视觉全屏层必须穿透到 canvas：#ui-layer > * 默认 auto 会让它们吃掉点击，
+ * 潜水左键就永远到不了画布（scene-fade 在转场结束后常驻、vignette 只是暗角）。
+ * 显式把这两层设回 none，换场与低氧提示照常显示，操作不受影响。 */
+#ui-layer .scene-fade { pointer-events: none; }
+
+/* ---- 覆盖层与 modal 基类 ---- */
+.overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(2, 14, 22, 0.55);
+  backdrop-filter: blur(2px);
+  z-index: 60;
+}
+
+.modal {
+  width: 860px;
+  max-height: 640px;
+  display: flex;
+  flex-direction: column;
+  background: var(--panel);
+  /* 斜切角改形（#5/#131）：大面板四角切角，右下切角略大呼应捕获卡语言。
+   * clip-path 会裁掉 border 边框的直角缺口是预期形态；不支持 clip-path 的老环境
+   * 在 @supports 降级节回退圆角（#129/#325 特性降级表）。 */
+  clip-path: polygon(var(--cut-lg) 0, 100% 0, 100% calc(100% - var(--cut-lg)), calc(100% - var(--cut-lg)) 100%, 0 100%, 0 var(--cut-lg));
+  box-shadow: 0 18px 60px rgba(0, 0, 0, 0.55);
+  overflow: hidden;
+}
+
+.modal-title {
+  padding: 14px 20px 10px;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  /* 金色收窄（#6/#324）：面板标题是常规强调，不再用最高优先级金字；白字配蓝灰底，
+   * 焦点框的金色描边见 .debug-nav-btn:focus-visible（键盘可达性信号，属警告级保留）。 */
+  color: var(--foam);
+  border-bottom: 1px solid var(--panel-line);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.modal-body {
+  padding: 16px 20px;
+  overflow-y: auto;
+}
+
+.modal-close {
+  border: none;
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--foam);
+  width: 30px; height: 30px;
+  /* 关闭键随面板基类改斜切角（#131 收敛）：不再用 50% 正圆第四档圆角。 */
+  clip-path: polygon(var(--cut-xs) 0, 100% 0, 100% calc(100% - var(--cut-xs)), calc(100% - var(--cut-xs)) 100%, 0 100%, 0 var(--cut-xs));
+  font-size: 16px;
+  cursor: pointer;
+  line-height: 1;
+  transition: transform 0.16s ease-out; /* 按下回弹（下方 :active scale）需要过渡，否则瞬间跳变 */
+}
+.modal-close:hover { background: rgba(255, 255, 255, 0.25); }
+
+/* ---- 按钮 ---- */
+.btn {
+  display: inline-block;
+  padding: 10px 22px;
+  margin: 4px;
+  border: none;
+  /* 按钮随面板基类改斜切角（#5/#131）：小键切角 8px，不再用 10px 圆角。 */
+  clip-path: polygon(var(--cut-sm) 0, 100% 0, 100% calc(100% - var(--cut-sm)), calc(100% - var(--cut-sm)) 100%, 0 100%, 0 var(--cut-sm));
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+  color: var(--ink);
+  background: var(--foam);
+  transition: transform 0.12s ease, filter 0.18s ease;
+}
+.btn:hover { filter: brightness(1.08); transform: translateY(-1px); }
+.btn:active { transform: translateY(1px); }
+.btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+
+/* 主按钮金渐变是「金色三类对象」之一（#6/#324）：合理使用面只有营业主操作与同级
+ * 确认主动作（如标题开始、结算确认）。潜水右下「结束潜水」这类例行键不得再套
+ * .btn-primary——该键在 DiveHud.vue，改形规格见 gap500-rulings 跨文件清单。 */
+.btn-primary { background: linear-gradient(180deg, var(--gold-hi), #f5c04e); color: #4a2c00; }
+.btn-danger  { background: linear-gradient(180deg, #ff8a80, #e53935); color: #fff; }
+.btn-ghost   { background: rgba(255, 255, 255, 0.14); color: var(--foam); }
+
+/* ---- HUD（潜水/餐厅通用顶栏） ---- */
+.hud {
+  position: absolute;
+  top: 10px; left: 10px; right: 10px;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  z-index: 40;
+  pointer-events: none;
+}
+
+.hud-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  background: rgba(4, 22, 34, 0.72);
+  border: 1px solid var(--panel-line);
+  /* HUD 条随面板基类改斜切角（#5/#131）：10px 圆角档退出，改 8px 切角。 */
+  clip-path: polygon(var(--cut-sm) 0, 100% 0, 100% calc(100% - var(--cut-sm)), calc(100% - var(--cut-sm)) 100%, 0 100%, 0 var(--cut-sm));
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.hud-item img { width: 22px; height: 22px; image-rendering: pixelated; }
+
+.hud-bar {
+  width: 180px; height: 14px;
+  background: rgba(0, 0, 0, 0.5);
+  border: 1px solid var(--panel-line);
+  /* 数值条轮廓随面板基类：两端小切角替代 7px 胶囊圆角（#131）。 */
+  clip-path: polygon(4px 0, 100% 0, calc(100% - 4px) 100%, 0 100%);
+  overflow: hidden;
+}
+.hud-bar-fill {
+  height: 100%;
+  width: 100%;
+  background: linear-gradient(90deg, #59d2fe, #1e88e5);
+  transition: width 0.25s linear;
+}
+.hud-bar-fill.low { background: linear-gradient(90deg, #ffb74d, #e53935); }
+
+/* 结束潜水按钮：固定在舞台右下角（潜水 HUD 区域），与顶栏的音效/像素按钮错开避免重叠。
+ * 容器是 pointer-events:none，只有按钮本身恢复 auto，所以在它以外的地方点击画布
+ * 发射鱼叉的穿透约定不受影响；按钮点击不会落到 canvas 上，也不会顺带触发开火。 */
+.dive-end-btn {
+  position: absolute; right: 16px; bottom: 16px; z-index: 20;
+  pointer-events: auto; font-size: 16px;
+}
+
+/* ---- 对话框 ---- */
+.dialog-box {
+  position: absolute;
+  left: 50%; bottom: 26px;
+  transform: translateX(-50%);
+  width: 880px;
+  display: flex;
+  gap: 14px;
+  padding: 16px 18px;
+  background: var(--panel);
+  border: 2px solid var(--panel-line);
+  /* 对话框随面板基类改斜切角（#5/#131）：与 modal 同档 18px 切角。 */
+  clip-path: polygon(var(--cut-lg) 0, 100% 0, 100% calc(100% - var(--cut-lg)), calc(100% - var(--cut-lg)) 100%, 0 100%, 0 var(--cut-lg));
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
+  z-index: 70;
+  cursor: pointer;
+}
+.dialog-portrait {
+  width: 84px; height: 84px;
+  flex: none;
+  /* 头像框随斜切角基类（#5）：12px 圆角改 12px 切角中档。 */
+  clip-path: polygon(var(--cut-md) 0, 100% 0, 100% calc(100% - var(--cut-md)), calc(100% - var(--cut-md)) 100%, 0 100%, 0 var(--cut-md));
+  background: linear-gradient(160deg, var(--sea-mid), var(--sea-deep));
+  border: 1px solid var(--panel-line);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 34px;
+  font-weight: 700;
+  /* 字母头像回蓝灰白字（#6/#133）：说话人名牌不再金字，唯捕获卡顶栏保留最高优金黄。 */
+  color: var(--foam);
+  overflow: hidden;
+}
+.dialog-portrait img { width: 100%; height: 100%; object-fit: cover; image-rendering: pixelated; }
+.dialog-body { flex: 1; }
+.dialog-name { font-size: 15px; font-weight: 700; color: var(--foam); margin-bottom: 6px; }
+.dialog-text { font-size: 17px; line-height: 1.65; min-height: 56px; }
+
+/* ---- Toast ---- */
+.toast {
+  position: absolute;
+  top: 64px; left: 50%;
+  transform: translateX(-50%);
+  padding: 8px 18px;
+  /* Toast 随面板基类改斜切角（#131）：999px 胶囊退出全局轮廓，只留小键切角。 */
+  clip-path: polygon(var(--cut-sm) 0, 100% 0, 100% calc(100% - var(--cut-sm)), calc(100% - var(--cut-sm)) 100%, 0 100%, 0 var(--cut-sm));
+  font-size: 15px;
+  font-weight: 600;
+  background: rgba(4, 22, 34, 0.9);
+  border: 1px solid var(--panel-line);
+  z-index: 80;
+  /* 进出场只走组件内联 transition（EffectsLayer.vue 的 0.33s opacity/transform）：
+   * 此处不再挂 toast-in keyframes——关键帧 transform 与内联 transform 两套
+   * 值在动画结束时互相覆盖，会造成一次快速闪动加位置跳变。 */
+  white-space: nowrap;
+}
+.toast-good { border-color: #7ce495; color: #b8f5c9; }
+.toast-bad  { border-color: #ff8a80; color: #ffcdd2; }
+.toast-info { border-color: #81d4fa; color: #d4f1fb; }
+/* toast-in 关键帧已删除：进出场统一由 EffectsLayer 的内联 transition 承担（见 .toast 注释）。 */
+
+/* ---- 标题屏 ----
+ * 形态登记（#105/#330）：标题与结局屏的纯 CSS 渐变＋线描鱼气泡是本仓的正式例外形态，
+ * 无模型帧血统、靠本文件色板锁定，不走 GLB 管线。理由与剩余工作登记在
+ * docs/CustomDesign/gap500-rulings.md「标题结局例外」一节；如未来补标题底图帧，
+ * 应替换本节渐变而不是叠加第二套底。 */
+.title-screen {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  z-index: 90;
+  background:
+    radial-gradient(ellipse at 50% -20%, rgba(94, 190, 233, 0.35), transparent 55%),
+    linear-gradient(180deg, #0a3d5c 0%, #062a40 45%, #02141f 100%);
+}
+.title-logo {
+  font-size: 56px;
+  font-weight: 900;
+  letter-spacing: 4px;
+  color: var(--foam);
+  text-shadow: 0 4px 0 #0b5d8a, 0 10px 30px rgba(0, 0, 0, 0.6);
+}
+.title-sub { font-size: 18px; color: #9fd3e8; letter-spacing: 2px; }
+.title-buttons { display: flex; gap: 12px; margin-top: 14px; }
+.title-buttons .btn { font-size: 18px; padding: 12px 30px; }
+
+/* ---- 商店 ---- */
+.shop-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.shop-card {
+  display: flex;
+  gap: 12px;
+  padding: 12px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--panel-line);
+  /* 商店卡随面板基类改斜切角（#5/#349）：中档 12px 切角。 */
+  clip-path: polygon(var(--cut-md) 0, 100% 0, 100% calc(100% - var(--cut-md)), calc(100% - var(--cut-md)) 100%, 0 100%, 0 var(--cut-md));
+  align-items: flex-start;
+}
+.shop-icon { width: 52px; height: 52px; flex: none; }
+.shop-icon img { width: 100%; height: 100%; image-rendering: pixelated; }
+.shop-name { font-size: 17px; font-weight: 700; }
+.shop-lv { font-size: 13px; color: #9fd3e8; margin: 2px 0 6px; }
+.shop-desc { font-size: 13px; color: #b9d9e6; line-height: 1.5; }
+.shop-price { margin-left: auto; flex: none; align-self: center; text-align: right; }
+.shop-price .btn { margin: 0; }
+/* 价格标签随金色收窄（#6/#132）：常规价格回白字，购买主按钮仍走 .btn-primary 金渐变，
+ * 价格本身不再与主操作同色抢眼；总价类汇总数字见 .result-total 的克制暖色保留。 */
+.shop-price .price-tag { font-size: 14px; color: var(--foam); margin-bottom: 6px; font-weight: 700; }
+
+/* ---- 图鉴 ---- */
+.codex-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+}
+.codex-card {
+  padding: 10px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--panel-line);
+  /* 图鉴格随面板基类改斜切角（#5/#348）：中档切角；右上斜切缺口即「新获得角标位」，
+   * 角标实体由 CodexPanel.vue 的 markup 补（跨文件规格见回执），本文件先定形。 */
+  clip-path: polygon(var(--cut-md) 0, 100% 0, 100% calc(100% - var(--cut-md)), calc(100% - var(--cut-md)) 100%, 0 100%, 0 var(--cut-md));
+  text-align: center;
+  position: relative;
+}
+.codex-card.locked { opacity: 0.75; }
+.codex-img { width: 100%; height: 74px; display: flex; align-items: center; justify-content: center; }
+.codex-img img { max-width: 100%; max-height: 100%; image-rendering: pixelated; }
+.codex-card.locked .codex-img img { filter: brightness(0) opacity(0.35); }
+.codex-name { font-size: 15px; font-weight: 700; margin-top: 4px; }
+.codex-card.locked .codex-name { color: #7fa3b5; }
+/* 计数回蓝灰白字（#6/#132）：图鉴计数是常规信息，不再与捕获卡顶栏同色。 */
+.codex-count { font-size: 12px; color: #9fd3e8; margin-top: 2px; }
+/* 新获得角标规范位（#348）：斜切小牌，红色 NEW 字（红是警告级同族，允许保留）；
+ * 只有 CodexPanel 挂 .is-new 时显示，未挂时此规则不产生任何视觉。 */
+.codex-card .codex-new {
+  position: absolute; right: 6px; top: 6px;
+  background: #e53935; color: #fff; font-size: 10px; font-weight: 800; letter-spacing: 0.5px;
+  padding: 2px 7px;
+  clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%);
+  transform: rotate(8deg);
+}
+.codex-desc { font-size: 12px; color: #a9ccd9; margin-top: 4px; line-height: 1.45; min-height: 34px; }
+
+/* ---- 结算列表（潜水结算/打烊结算共用） ---- */
+.result-list { display: flex; flex-direction: column; gap: 6px; }
+.result-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 12px;
+  background: rgba(255, 255, 255, 0.05);
+  /* 结算行随面板基类改斜切角（#347）：小键切角，不再用 8px 圆角。 */
+  clip-path: polygon(var(--cut-sm) 0, 100% 0, 100% calc(100% - var(--cut-sm)), calc(100% - var(--cut-sm)) 100%, 0 100%, 0 var(--cut-sm));
+  font-size: 15px;
+}
+.result-icon { width: 40px; height: 26px; flex: none; }
+.result-icon img { width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; }
+.result-name { flex: 1; }
+.result-count { color: #9fd3e8; }
+/* 单行价格回白字（#6/#132）：逐行价格与总价分主次，只有汇总总价保留暖色强调。 */
+.result-price { color: var(--foam); font-weight: 700; }
+.result-total {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-top: 1px dashed var(--panel-line);
+  font-size: 18px;
+  font-weight: 800;
+  /* 总价是结算面板的唯一汇总数字，保留 --gold 暖色（收窄后非最高优 #FFD84D）。 */
+  color: var(--gold);
+  display: flex;
+  justify-content: space-between;
+}
+
+/* ---- 结局屏 ---- */
+.ending-screen {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  z-index: 95;
+  background: linear-gradient(180deg, #062a40, #02141f);
+}
+.ending-title { font-size: 42px; font-weight: 900; letter-spacing: 3px; text-align: center; line-height: 1.4; }
+.ending-title.win { color: var(--gold); text-shadow: 0 4px 0 #8a5a00; }
+.ending-title.lose { color: var(--red); text-shadow: 0 4px 0 #5c0f0f; }
+.ending-stats {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 8px 26px;
+  font-size: 17px;
+  padding: 18px 28px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--panel-line);
+  /* 结局统计板随斜切角基类（#5）；结局形态例外登记见 .title-screen 注。 */
+  clip-path: polygon(var(--cut-md) 0, 100% 0, 100% calc(100% - var(--cut-md)), calc(100% - var(--cut-md)) 100%, 0 100%, 0 var(--cut-md));
+}
+/* 统计数字保留暖色但已收窄（#6）：结局结算数字是全屏唯一汇总信息，与总价同级。 */
+.ending-stats b { color: var(--gold); }
+
+/* ---- 左侧常驻快捷跳转调试栏（任何场景都可达；ui2.js 构建，main.js 驱动） ----
+ * 层级必须盖过全屏屏（标题/结局 z=50）与 .overlay（默认 60），否则模态打开时
+ * 左侧栏点不动、看起来像「不存在」。z=120 只抬高调试栏本身，不动其他覆盖层。
+ * 常驻展开会常年占左缘约 110px，所以默认收起成 28px 窄条，只露出把手；
+ * 悬停或键盘聚焦时展开成 110px 栏，离开后自动收起，不持续遮挡 Canvas/DOM 内容。
+ * 农场首行池塘/海藻卡片从 x=36 开始，展开栏（110px）与 dock 按钮（z=100）全开时
+ * 会压住首行左两张卡的上沿区域；但 dock 在农场场景下仍必须全开可达，
+ * 这是用户「任何地方可跳」的要求，允许主动遮挡，收起态则不挡东西。
+ * 收起态按钮横向 padding 必须为 0 且图标居中：28px 窄条里按钮内容区只有
+ * 约 20px，沿用展开态的 6px 横向 padding 会把 18px 图标容器顶到右边缘
+ * （图标中心偏右 5px、贴住边框），展开态才恢复 6px 让图标与文字左对齐。 */
+.debug-nav {
+  position: absolute;
+  left: 0;
+  top: 84px;
+  z-index: 120;
+  width: 28px;
+  max-height: calc(100% - 110px);
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  padding: 6px 3px;
+  background: rgba(4, 22, 34, 0.82);
+  border: 1px solid var(--panel-line);
+  border-left: none;
+  /* 调试栏是开发工具不是玩家面板：保留贴边圆角以便收起态把手可抓，
+   * 此处登记为例外（玩家面板语言以 .modal/.hud-item 的斜切角为准）。 */
+  box-shadow: 4px 2px 14px rgba(0, 0, 0, 0.35);
+  overflow: hidden auto;
+  /* 默认收起时只露图标列，纵向滚动条默认样式会把图标推出可视区，
+   * 所以隐藏滚动条：展开后靠滚轮/触摸滚动即可（内容溢出不多）。 */
+  scrollbar-width: none;
+  transition: width 0.24s ease;
+}
+.debug-nav:hover, .debug-nav:focus-within, .debug-nav.is-open { width: 112px; }
+.debug-nav-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex: none;
+  min-width: 22px;
+  width: 100%;
+  padding: 5px 0;
+  border: 1px solid transparent;
+  /* 调试栏按钮跟随栏体例外（见 .debug-nav 注）：7px 小圆角保留，不进玩家轮廓语言。 */
+  border-radius: 7px;
+  background: transparent;
+  color: var(--foam);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+  pointer-events: auto;
+  transition: background 0.15s ease, border-color 0.15s ease, padding 0.24s ease, transform 0.16s ease-out;
+}
+/* 展开态（悬停/聚焦/程序点亮）恢复左对齐与 6px 横向 padding，与 .debug-nav 宽度
+ * 同为 0.16s 时图标会随栏宽平滑滑到左侧；收起态则靠居中只露图标列。 */
+.debug-nav:hover .debug-nav-btn,
+.debug-nav:focus-within .debug-nav-btn,
+.debug-nav.is-open .debug-nav-btn { justify-content: flex-start; padding: 5px 6px; }
+.debug-nav-btn:hover { background: rgba(255, 255, 255, 0.14); }
+.debug-nav-btn:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
+.debug-nav-btn.is-current {
+  /* 调试栏当前项暖色是开发工具识别信号，与玩家金色纪律无关，保留原值并在此登记。 */
+  background: rgba(255, 207, 92, 0.22);
+  border-color: rgba(255, 207, 92, 0.75);
+  color: #ffe9a8;
+}
+.debug-nav-btn .debug-nav-ico { flex: none; width: 18px; text-align: center; font-size: 13px; }
+.debug-nav-btn .debug-nav-label { display: none; }
+.debug-nav:hover .debug-nav-label,
+.debug-nav:focus-within .debug-nav-label,
+.debug-nav.is-open .debug-nav-label { display: inline; }
+.debug-nav::-webkit-scrollbar { width: 0; height: 0; }
+
+/* ---- 细滚动条 ---- */
+.modal-body::-webkit-scrollbar { width: 8px; }
+.modal-body::-webkit-scrollbar-thumb { background: rgba(120, 200, 230, 0.3); border-radius: 4px; }
+
+/* =====================================================================
+ * 动画建议 89–100（G.UI/HUD/转场与小游戏）—— 纯 CSS 层
+ * 约束：只给既有结构加状态 class（.low/.critical/.carry-full/.o2-low 等），
+ * 不改既有选择器语义；所有新动画只动 transform/opacity/filter。
+ * ===================================================================== */
+
+/* #89 氧气条告急色：原作静态稿只确认变色，呼吸闪动属未决项（#12/#104）。
+ * 收敛裁定：三处同步呼吸动画全部下线，只保留静态变色（红填充/红描边/弱暗角）；
+ * 关键帧定义保留在下方但默认不挂载，日后用户裁定要加呼吸时只需恢复一处挂载、
+ * 三处必须同源同周期，禁止再各加各的。DiveHud 氧气环的 scale 脉冲同理下线，
+ * 水位规格见 gap500-rulings 跨文件清单。 */
+.hud-bar-fill.critical { filter: brightness(1.25); }
+/* .hud-item.o2-low 呼吸描边已下线（#12/#62/#403）：低氧只由静态填充与 WARNING 横幅表达。 */
+/* .hud-low-vignette 元素已退役（#214）：低氧唯一告急通道是 WARNING 横幅，不再叠暗角。 */
+/* 以下关键帧仅作历史留存，默认无选择器引用；恢复呼吸时三处同步挂回，周期须一致。 */
+@keyframes o2-pulse {
+  0%, 100% { filter: brightness(1); }
+  50% { filter: brightness(1.4); }
+}
+@keyframes hud-item-pulse {
+  0%, 100% { box-shadow: 0 0 0 rgba(255, 80, 80, 0); }
+  50% { box-shadow: 0 0 12px rgba(255, 80, 80, 0.55); }
+}
+@keyframes vignette-breathe {
+  0%, 100% { box-shadow: inset 0 0 120px 30px rgba(120, 8, 8, 0.45); }
+  50% { box-shadow: inset 0 0 170px 60px rgba(140, 10, 10, 0.65); }
+}
+
+/* #90 载重满格提示：描边转橙 + 慢速上下呼吸（1.8 秒一轮、位移 2px 内）；
+ * 原 0.48s 横向抖动以每秒两圈横跳 1.5px，读起来是震颤不是提示。
+ * .hud-bump 为奖励飞入落点回弹。 */
+.hud-item.carry-full { border-color: rgba(255, 183, 77, 0.85); }
+@keyframes carry-shake {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-2px); }
+}
+.hud-bump { animation: hud-bump 0.53s ease-out; }
+@keyframes hud-bump {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.14); }
+  100% { transform: scale(1); }
+}
+
+/* #91 进入新水域横幅：从左侧边缘滑入、停留、沿同路退场（与 Toast 同路原则）。
+ * 位置与左上捕获卡（.capture-card 在 DiveHud.vue，left 34 / top 96）错位规格见
+ * gap500-rulings 跨文件清单——本文件把横幅下移到 top 168 避免切区瞬间叠印，
+ * 金色左边框收窄为蓝灰底白字加一条细蓝边（#103/#133），不再用最高优金边。 */
+.zone-banner {
+  position: absolute; left: 36px; top: 168px; z-index: 45; pointer-events: none;
+  padding: 12px 26px 12px 20px; min-width: 240px;
+  background: linear-gradient(90deg, rgba(4, 34, 52, 0.88), rgba(4, 34, 52, 0.35));
+  border-left: 3px solid var(--sea-light);
+  clip-path: polygon(0 0, 100% 0, calc(100% - var(--cut-md)) 100%, 0 100%);
+  transform: translateX(-115%); opacity: 0;
+}
+.zone-banner.show { animation: zone-banner-in 4.2s cubic-bezier(0.23, 1, 0.32, 1) forwards; }
+@keyframes zone-banner-in {
+  0% { transform: translateX(-115%); opacity: 0; }
+  16% { transform: translateX(0); opacity: 1; }
+  82% { transform: translateX(0); opacity: 1; }
+  100% { transform: translateX(-30%); opacity: 0; }
+}
+.zone-banner-name { font-size: 26px; font-weight: 800; letter-spacing: 3px; color: var(--foam); }
+.zone-banner-sub { font-size: 13px; color: #9fd3e8; margin-top: 2px; letter-spacing: 1px; }
+
+/* #93 面板缩放来源：统一 scale .95→1 + opacity；transform-origin 默认居中，
+ * JS 可按触发元素位置覆写 inline origin（ui.js openOverlay / ui2.js openPanel）。 */
+.modal { animation: panel-in 0.35s cubic-bezier(0.23, 1, 0.32, 1); transform-origin: center center; } /* 与 .pause-card 统一 0.35s，面板入场节奏全仓一份 */
+@keyframes panel-in {
+  from { opacity: 0; transform: scale(0.95); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+/* #94 按钮按压反馈：DOM 按钮（.btn 系）统一 scale .97；
+ * Canvas 绘制按钮在 hubscene 等模块内自绘，不走此规则（见回报说明）。 */
+.btn:active { transform: scale(0.97); }
+.modal-close:active { transform: scale(0.9); }
+.debug-nav-btn:active { transform: scale(0.96); }
+
+/* #96 昼夜/换场黑场转场：纯视觉桥，pointer-events:none 不挡操作、不延迟状态切换。 */
+.scene-fade {
+  position: absolute; inset: 0; background: #000; opacity: 0;
+  pointer-events: none; z-index: 110;
+}
+.scene-fade.is-active { animation: scene-fade 1.1s ease forwards; } /* 总时长 1.1s（JS 摘类时序同步 1150ms）：淡入 0.33s、黑场保持 0.44s、淡出 0.33s */
+@keyframes scene-fade {
+  0% { opacity: 0; }
+  30% { opacity: 1; }
+  70% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+/* #97 标题屏活景：CSS 线描鱼影横游 + 气泡上浮（ui.js showTitle 注入子元素）。 */
+.title-scene { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 0; }
+.title-screen > *:not(.title-scene) { position: relative; z-index: 1; }
+.title-fish {
+  position: absolute; width: 54px; height: 22px; left: -70px;
+  background: rgba(159, 211, 232, 0.22);
+  border: 1.5px solid rgba(159, 211, 232, 0.4);
+  border-radius: 60% 45% 45% 60% / 70% 70% 40% 40%;
+  animation: title-swim 30s linear infinite; /* 默认时长仅兜底：TitleScreen 每只鱼都以内联 animationDuration 覆盖（21–39s） */
+}
+.title-fish::before { /* 尾巴 */
+  content: ''; position: absolute; left: -11px; top: 3px;
+  border-top: 7px solid transparent; border-bottom: 7px solid transparent;
+  border-right: 11px solid rgba(159, 211, 232, 0.35);
+}
+.title-fish::after { /* 眼睛 */
+  content: ''; position: absolute; right: 9px; top: 6px; width: 4px; height: 4px;
+  border-radius: 50%; background: rgba(231, 246, 248, 0.8);
+}
+@keyframes title-swim {
+  from { transform: translateX(0) translateY(0); }
+  50% { transform: translateX(680px) translateY(-12px); }
+  to { transform: translateX(1360px) translateY(0); }
+}
+.title-bubble {
+  position: absolute; bottom: -24px; border-radius: 50%;
+  border: 1.5px solid rgba(190, 230, 250, 0.5);
+  background: radial-gradient(circle at 35% 35%, rgba(255, 255, 255, 0.35), rgba(255, 255, 255, 0.02));
+  animation: title-bubble-rise 16s linear infinite; /* 同上：每只气泡都由内联值覆盖（10.5–20.1s） */
+}
+@keyframes title-bubble-rise {
+  from { transform: translateY(0); opacity: 0; }
+  12% { opacity: 1; }
+  to { transform: translateY(-760px); opacity: 0.15; }
+}
+/* 标题按钮悬停气泡：伪元素小泡从按钮右上角浮起 */
+.title-buttons .btn { position: relative; }
+.title-buttons .btn::after {
+  content: ''; position: absolute; right: 10px; top: -2px; width: 11px; height: 11px;
+  border-radius: 50%; border: 1.5px solid rgba(190, 230, 250, 0.65); opacity: 0; pointer-events: none;
+}
+.title-buttons .btn:hover::after { animation: title-btn-bubble 1.9s ease-out; } /* 每次悬停重播，原 1.35s 上浮偏急；reduced-motion 时由下方媒体查询关掉 */
+@keyframes title-btn-bubble {
+  0% { opacity: 0; transform: translateY(0) scale(0.6); }
+  30% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(-26px) scale(1.15); }
+}
+
+/* #98 结算图标弹跳增强：行逐行入场（延迟由 JS inline 设定），图标落点弹跳，
+ * 数字滚动收尾时值节点加 .done-pop 回弹一下。 */
+.result-row { animation: result-row-in 0.42s ease-out both; }
+@keyframes result-row-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.result-icon { animation: result-icon-pop 0.55s cubic-bezier(0.23, 1, 0.32, 1) both; } /* 冲程收到 0.55s：图标弹跳不再拖沓到与下一行入场重叠感 */
+@keyframes result-icon-pop {
+  0% { transform: scale(0.4); opacity: 0; }
+  60% { transform: scale(1.25); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+.result-price.done-pop { animation: value-pop 0.45s ease-out; }
+@keyframes value-pop {
+  0% { transform: scale(1); }
+  45% { transform: scale(1.18); }
+  100% { transform: scale(1); }
+}
+
+/* #92 捕获奖励飞入（DOM 侧）：节点本身由 UI.rewardFly 用 WAAPI 沿弧线移动，
+ * 此处只定外观；星级小星在落点附近弹入。 */
+.reward-fly {
+  position: absolute; z-index: 65; pointer-events: none;
+  display: flex; align-items: center; gap: 4px;
+  /* 奖励飞入文字回暖白橙（#324 审计表）：捕获反馈不是最高优信号，不用 --gold-hi；
+   * 星形本身仍走暖金色，与卡内星级同族，属粒子类暖色而非交互高亮。 */
+  font-size: 16px; font-weight: 800; color: #ffd9a0;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.7); white-space: nowrap;
+}
+.reward-fly img { width: 26px; height: 26px; image-rendering: pixelated; }
+.reward-star { position: absolute; z-index: 66; pointer-events: none; color: #f5b921; font-size: 22px; animation: reward-star-pop 0.55s ease-out both; } /* 与 result-icon 同步收到 0.55s；JS 摘除时序在 EffectsLayer 同步为 600ms */
+@keyframes reward-star-pop {
+  0% { transform: scale(0) rotate(-40deg); opacity: 0; }
+  60% { transform: scale(1.4) rotate(8deg); opacity: 1; }
+  100% { transform: scale(1) rotate(0); opacity: 1; }
+}
+
+/* #99 小游戏完局反馈（DOM 侧，canvas 侧倒数在 minigames.js 内绘制）：
+ * 成功星爆金字弹入，失败灰化下沉。 */
+.mini-feedback {
+  position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%);
+  z-index: 85; pointer-events: none; text-align: center;
+  font-size: 54px; font-weight: 900; letter-spacing: 4px;
+  animation: mini-feedback-win 1.8s cubic-bezier(0.23, 1, 0.32, 1) forwards; /* 总时长 1.8s（JS 摘除同步 1850ms）：峰值提前到 28%，大字不再一步到位 */
+}
+/* 小游戏完局大字是全屏唯一信息，保留暖金（收窄后 --gold 非最高优）；与捕获卡顶栏区分。 */
+.mini-feedback.win { color: var(--gold); text-shadow: 0 4px 0 #8a5a00, 0 10px 34px rgba(0, 0, 0, 0.65); }
+.mini-feedback.lose { color: #8fa6b3; text-shadow: 0 4px 14px rgba(0, 0, 0, 0.7); animation-name: mini-feedback-lose; }
+@keyframes mini-feedback-win {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(0.5); }
+  28% { opacity: 1; transform: translate(-50%, -50%) scale(1.12); }
+  45% { transform: translate(-50%, -50%) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -62%) scale(1); }
+}
+@keyframes mini-feedback-lose {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(0.85); filter: grayscale(0.4); }
+  30% { opacity: 1; transform: translate(-50%, -48%) scale(1); filter: grayscale(0.8); }
+  100% { opacity: 0; transform: translate(-50%, -38%) scale(0.96); filter: grayscale(1); }
+}
+
+/* #100 暂停面板（main.js 按 KeyP 唤出）：慢动作由 main.js 缩放 dt 实现，
+ * 面板本身沿用 panel-in 从 .95 升起。 */
+.pause-panel {
+  position: absolute; inset: 0; z-index: 105; display: flex;
+  align-items: center; justify-content: center;
+  background: rgba(2, 14, 22, 0.45); backdrop-filter: blur(2px);
+}
+.pause-card {
+  background: var(--panel); border: 2px solid var(--panel-line);
+  /* 暂停卡随面板基类改斜切角（#5）：与 .modal 同档。 */
+  clip-path: polygon(var(--cut-lg) 0, 100% 0, 100% calc(100% - var(--cut-lg)), calc(100% - var(--cut-lg)) 100%, 0 100%, 0 var(--cut-lg));
+  box-shadow: 0 18px 60px rgba(0, 0, 0, 0.55); padding: 26px 38px; text-align: center;
+  animation: panel-in 0.35s cubic-bezier(0.23, 1, 0.32, 1);
+}
+/* 暂停标题回白字（#6）：系统面板标题不是最高优信号。 */
+.pause-card h2 { color: var(--foam); font-size: 26px; letter-spacing: 4px; margin-bottom: 6px; }
+.pause-card p { color: #9fd3e8; font-size: 14px; margin-bottom: 16px; }
+
+/* ---- 特性降级表（#129/#325，基线 es2020 / safari14）----
+ * 本文件的斜切角依赖 clip-path，氧气环依赖 conic-gradient（在 DiveHud.vue）。
+ * 降级约定：不支持 clip-path 时面板回退小圆角并保留描边轮廓（不丢信息）；
+ * 不支持 conic-gradient 时氧气环回退纯色描边环＋数字（见 DiveHud 跨文件规格）；
+ * 不支持 backdrop-filter 时 .overlay 已有半透明深色底兜底。
+ * 这里只处理 CSS 能力查询层，JS 特性探测由 Vue 组件负责，不在此假装覆盖全部。 */
+@supports not (clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%)) {
+  .modal, .dialog-box, .pause-card { border-radius: 10px; }
+  .modal-close, .btn, .hud-item, .toast { border-radius: 8px; }
+  .shop-card, .codex-card, .ending-stats { border-radius: 10px; }
+  .dialog-portrait { border-radius: 10px; }
+  .result-row { border-radius: 8px; }
+  .hud-bar { border-radius: 7px; }
+  .zone-banner { border-radius: 0 10px 10px 0; }
+}
+
+/* 减少动态偏好：关掉持续循环类动画，保留一次性进出场（进出场本身是状态信息）。 */
+@media (prefers-reduced-motion: reduce) {
+  .title-fish, .title-bubble,
+  .title-buttons .btn:hover::after { animation: none; }
+  .modal, .result-row { animation-duration: 0.01s; }
+}

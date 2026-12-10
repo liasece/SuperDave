@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Super 戴夫 · 资源预览总览</title>
+<link rel="stylesheet" href="shared.css">
+</head>
+<body data-page="index.html" data-imgbg="checker">
+<header class="topbar"><div class="wrap topbar-in">
+  <a class="brand" href="index.html">Super 戴夫<span class="dot"> · </span>资源预览<small>preview/</small></a>
+  <nav data-nav></nav>
+</div></header>
+
+<main class="wrap">
+  <h1>游戏资源预览</h1>
+  <p class="sub">这里汇总了《Super 戴夫》全部美术资源与开发中的 3D 模型，方便改图、调数值和做新模型时随时对照查看。
+  所有预览图都直接引用 <code>src/assets/</code> 源文件，所以你改完 SVG 刷新页面就能看到新图；新增资源后运行一次
+  <code>node tools/preview_manifest.ts</code>（或 <code>make preview</code> / <code>npm run manifest</code>）把它登记进清单即可。
+  清单里的计数与体积全部由生成器实时统计，本页不写死任何数字。</p>
+
+  <div class="stats" id="stats"></div>
+
+  <section>
+    <h2>预览入口</h2>
+    <p class="desc">按资源类别拆开看，需要核对细节时进对应页面，需要一次找齐某个文件时去「全部资源」页搜索。</p>
+    <div class="navcards" id="navcards"></div>
+  </section>
+
+  <section>
+    <h2>怎样打开与更新</h2>
+    <div class="note">
+      <b>本地服务器（推荐）</b>：在仓库根目录运行 <code>make preview-serve</code>，然后打开
+      <code>http://localhost:8000/preview/</code>。3D 查看器需要服务器来读取模型文件与加载 Three.js 模块。<br>
+      <b>直接双击</b>：双击 <code>preview/index.html</code> 也能看完所有 SVG 预览（都是相对路径引用），
+      只有 3D 查看器在双击打开时可能受浏览器本地文件策略限制，拖拽加载模型仍可用。<br>
+      <b>新增一张图</b>：把 SVG 放进 <code>src/assets/&lt;类别&gt;/</code> 后运行 <code>node tools/preview_manifest.ts</code>（或 <code>make preview</code> / <code>npm run manifest</code>）。
+      <b>放入新 3D 模型</b>：把 <code>.glb/.gltf/.obj</code> 放进根目录 <code>models/</code> 的对应类别子目录（模型源资源单独存放，游戏内由运行时直渲染取帧，见 <code>models/README.md</code>），同样重跑这一条命令，模型列表就会出现它。
+    </div>
+  </section>
+
+  <section id="shots-section">
+    <h2>运行时截图 <span class="count" id="shots-count"></span></h2>
+    <p class="desc">来自 <code>tools/shots/</code> 的实际运行画面，完整画廊在「运行时截图」页；用 <code>make shots</code> 可以重新生成。</p>
+    <div class="shotstrip" id="shotstrip"></div>
+  </section>
+
+  <section>
+    <h2>全部资源速览 <span class="count" id="all-count"></span></h2>
+    <p class="desc">全部资源一次看完，点击任意一张打开大图详情（尺寸、用色、游戏内绘制尺寸与源文件路径）；带 <span class="tag gold">游戏内尺寸</span> 标记的是已经按游戏中实际绘制大小登记过的资源。总数由清单实时统计，不在本页写死。</p>
+    <div class="grid" id="all-grid"></div>
+  </section>
+</main>
+
+<footer><div class="wrap"></div></footer>
+<script src="manifest.js"></script>
+<script src="shared.js"></script>
+<script>
+(function () {
+  var S = window.PreviewShared, M = S.manifest(), T = M.totals || {};
+  var stats = [
+    [T.assets || 0, 'SVG 美术资源'],
+    [T.chars || 0, '角色'],
+    [T.fish || 0, '鱼类（含 Boss 贴图）'],
+    [T.scene || 0, '场景'],
+    [T.ui || 0, 'UI 图标与寿司'],
+    [T.shots || 0, '运行时截图'],
+    [T.models || 0, '3D 模型文件'],
+  ];
+  document.getElementById('stats').innerHTML = stats.map(function (s) {
+    return '<div class="stat"><b>' + s[0] + '</b><span>' + S.esc(s[1]) + '</span></div>';
+  }).join('') + '<div class="stat"><b>' + S.fmtBytes(T.bytes) + '</b><span>美术源文件总体积</span></div>';
+
+  var cards = [
+    ['assets.html', '全部资源', '搜索、按类别筛选、放大缩小、切换图片底色，点击看大图详情与用色。', T.assets + ' 个资源'],
+    ['fish.html', '鱼类图鉴', '按浅海 / 中海 / 深海 / Boss 分组，卡片衬在真实海域背景上，附价格、稀有度与行为。', T.fish + ' 种鱼'],
+    ['chars.html', '角色', '戴夫、顾客与鲛人村 NPC，左原图右游戏内实际尺寸，并排核对比例。', T.chars + ' 个角色'],
+    ['scene.html', '场景', '海域背景、海底条带、寿司店日夜对比滑杆与渔船，全幅查看。', T.scene + ' 张场景'],
+    ['ui.html', 'UI 图标', '全部图标按真实显示尺寸预览，可切换 18px 到 64px，深浅底各看一遍。', T.ui + ' 个图标与寿司'],
+    ['model3d.html', '3D 模型查看器', '拖入或选择 .glb/.gltf/.obj 旋转查看，←/→ 快速切换上一个、下一个模型，带网格、线框与自动旋转；没有模型时先看内置演示方块鱼。', T.models + ' 个模型文件'],
+    ['gallery.html', '运行时截图', 'tools/shots/ 的实际运行画面，点击放大看细节。', T.shots + ' 张截图'],
+  ];
+  document.getElementById('navcards').innerHTML = cards.map(function (c) {
+    return '<a class="navcard" href="' + c[0] + '"><div class="t">' + S.esc(c[1]) + '</div>' +
+      '<div class="d">' + S.esc(c[2]) + '</div><span class="n">' + S.esc(c[3]) + ' · ' + c[0] + '</span></a>';
+  }).join('');
+
+  var shots = (M.shots || []).slice(0, 6);
+  document.getElementById('shots-count').textContent = (M.shots || []).length ? '共 ' + M.shots.length + ' 张，显示前 6 张' : '';
+  var strip = document.getElementById('shotstrip');
+  if (shots.length) {
+    strip.innerHTML = shots.map(function (s) {
+      return '<figure><a href="gallery.html"><img loading="lazy" src="' + S.esc(s.src) + '" alt="' + S.esc(s.file) + '"></a>' +
+        '<figcaption>' + S.esc(s.file) + '</figcaption></figure>';
+    }).join('');
+  } else {
+    strip.innerHTML = '<div class="empty">还没有截图。运行 <code>make shots</code> 后刷新本页即可看到。</div>';
+  }
+
+  var grid = document.getElementById('all-grid');
+  document.getElementById('all-count').textContent = '共 ' + M.assets.length + ' 个';
+  M.assets.forEach(function (a) { grid.appendChild(S.assetCard(a)); });
+})();
+</script>
+</body>
+</html>
