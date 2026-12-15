@@ -1,16 +1,8 @@
-/**
- * smoke.ts — Node 冒烟测试：直接导入 TypeScript 模块验证接线。
- *
- * 旧 smoke 靠拼接多个全局脚本加 stub DOM 跑主控；新链路已经是
- * 工厂注入的模块，所以这里用真实 DATA/Save/Sfx 组装最小 SceneDeps，
- * 再创建 Diving 工厂跑初始帧与 Boss 模式。浏览器套件负责完整玩法
- * 路径，这里只负责在不开浏览器的环境下先拦住导入期与数据完整性错误。
- */
+/** 玩法必须能在没有浏览器和绘图设备的环境下推进。 */
 import { DATA } from '../src/scripts/data/game-data.ts';
-import { createSave } from '../src/scripts/data/save.ts';
-import { createSfx } from '../src/scripts/data/sfx.ts';
-import { createDiving } from '../src/scripts/scenes/diving.ts';
-import type { SceneDeps } from '../src/scripts/support/ports.ts';
+import { createSave } from '../src/scripts/platform/save.ts';
+import { createSfx } from '../src/scripts/platform/sfx.ts';
+import { createDivingGame } from '../src/scripts/features/diving/game.ts';
 
 // 最小 localStorage 垫片：Save 只用 get/set/remove 三件套。
 const store = new Map<string, string>();
@@ -22,28 +14,6 @@ const store = new Map<string, string>();
   key: () => null,
   length: 0,
 } as Storage;
-
-// Diving 启动时会绑定 window 监听并查找画布元素；逻辑帧推进不渲染，
-// 所以这里用最小垫片满足这些依赖，而不是伪造完整画面环境。
-const fakeCanvas = {
-  width: 1280, height: 720,
-  addEventListener: () => undefined,
-  removeEventListener: () => undefined,
-  getBoundingClientRect: () => ({ left: 0, top: 0, width: 1280, height: 720 }),
-  getContext: () => null,
-  style: {},
-};
-(globalThis as unknown as { window: unknown }).window = {
-  addEventListener: () => undefined,
-  removeEventListener: () => undefined,
-  innerWidth: 1280, innerHeight: 720,
-};
-(globalThis as unknown as { document: unknown }).document = {
-  getElementById: () => fakeCanvas,
-  createElement: () => fakeCanvas,
-  addEventListener: () => undefined,
-  removeEventListener: () => undefined,
-};
 
 let failures = 0;
 function check(label: string, ok: boolean, detail = ''): void {
@@ -91,31 +61,14 @@ check('Save reset 清旧键', globalThis.localStorage.getItem('dave_demo_save_v1
 save.save(state);
 
 // ---- Diving 工厂接线（无渲染，只推进逻辑帧） ----
-const deps: SceneDeps = {
+const deps = {
   data: DATA,
-  save,
   sfx: createSfx(),
-  actors: {
-    KEYS: {},
-    frame: () => null,
-    draw: () => false,
-    drawCharacter: () => false,
-    drawIcon: () => false,
-    portraitKeyForName: () => null,
-    portraitUrl: () => null,
-    drawPlaceholder: () => undefined,
-  },
-  ui: { toast: () => undefined },
-  model: {
-    modelFrame: () => null,
-    modelHas: () => false,
-    drawPixelated: () => false,
-  },
-  getState: () => state,
+  ui: { toast() {} },
 };
 
 try {
-  const diving = createDiving(deps);
+  const diving = createDivingGame(deps).api;
   check('Diving 工厂创建', typeof diving.start === 'function' && typeof diving.update === 'function');
   diving.start({ S: state, mode: 'normal' });
   for (let i = 0; i < 120; i++) diving.update(1 / 60);
@@ -126,7 +79,7 @@ try {
 }
 
 try {
-  const bossDive = createDiving(deps);
+  const bossDive = createDivingGame(deps).api;
   bossDive.start({ S: state, mode: 'boss', bossId: 'kingcrab' });
   for (let i = 0; i < 60 * 10; i++) bossDive.update(1 / 60);
   const dbg = bossDive.debugState;

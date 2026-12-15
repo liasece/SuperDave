@@ -15,7 +15,7 @@
  */
 import { GAME_URL, sleep, launchSession } from './cdp.ts';
 
-const s = await launchSession({ port: 9341, profile: '/tmp/dave-systems-settle', label: 'settle', collectConsoleErrors: true });
+const s = await launchSession({ profile: '/tmp/dave-systems-settle', label: 'settle', collectConsoleErrors: true });
 try {
   const evalPage = s.evStrict;
   const check = s.check;

@@ -6,14 +6,12 @@
  * 数值不对都会让进程以非零码退出，而不是只打日志假装通过。 */
 import { GAME_URL, sleep, launchSession } from './cdp.ts';
 
-const s = await launchSession({ port: 9227, profile: '/tmp/dave-cdp-flow', label: 'flow' });
+const s = await launchSession({ profile: '/tmp/dave-cdp-flow', label: 'flow' });
 try {
-  const send = s.send;
   const ev = s.evQuiet;
   const check = s.check;
   const waitFor = s.waitFor;
   const key = s.key;
-  const errors = s.errors;
   const shot = (name) => s.shot('flow_' + name);
   await s.navigate(GAME_URL);
   await s.ready("!!document.querySelector('.title-screen')", 10000, '标题屏出现');
@@ -44,7 +42,7 @@ try {
   await shot('02_hub');
 
   // 2b. Hub 导航：走进南埠码头按 E 出海（据点已场景化，不再有 DOM 卡片）。
-  // 玩家出生点 x=220 与码头 x=240 在交互半径内，直接按 E 即可。
+  // 玩家在南埠码头的交互半径内出生。
   console.log('hub scene:', await ev(`!!(window.HubScene && Game.state === 'hub')`));
   await key('keyDown', 'KeyE', 69); await key('keyUp', 'KeyE', 69);
   await sleep(300);
@@ -80,28 +78,30 @@ try {
   const restaurantState = await waitFor(`Game.state === 'restaurant'`, 5000);
   check('results「回船」后进入 restaurant（第 1 天无 Boss 路由）', restaurantState === true, 'state=' + await ev(`Game.state`));
   await shot('05_restaurant');
-  // pending 入场须先开营业：夜钟冻结时等客只会空等，须点黄钮（走画布命中）进营业再等入座。
-  const opened = await ev(`(function(){ var ds = Restaurant.debugState; if (ds.phase !== 'pending') return 'phase:'+ds.phase; Restaurant.onClick(640, 370); return ds.phase; })()`);
-  await waitFor(`Restaurant.debugState.phase === 'open'`, 5000);
-  check('餐厅 pending 点黄钮后进入营业', opened != null, 'before=' + opened);
+  await ev(`document.querySelector('.rc-start').click()`);
+  const opened = await waitFor(`Restaurant.debugState.phase === 'open'`, 5000);
+  check('餐厅点击营业按钮后进入营业', opened === true, 'phase=' + await ev('Restaurant.debugState.phase'));
 
   // 6. 餐厅：等客人入座 → 立即按客人订单开工 → 读指针踩金区完成判定
   //    注意：必须先塞冰柜再等入座（塞鱼本身不花时间），且开工要快（客人耐心约 16~30s）
   await ev(`(function(){ var ib = Game.S.icebox; ib.sardine=10; ib.mackerel=10; ib.clownfish=5; ib.squid=5; ib.yellowtail=5; ib.crab=5; ib.lobster=3; ib.octopus=3; ib.anglerfish=3; return 'ok'; })()`);
-  let order = '-1';
-  let waitingSeat: any = null;
-  for (let i = 0; i < 30; i++) {
-    // 每轮都读「第一个等待客人的订单」，一旦有人坐下立刻开工，避免耐心耗尽
-    const waiting = await ev(`(function(){ try { var c = Restaurant.debugState.customers.find(function(x){return x.state==='waiting';}); return c ? { orderRecipe: c.orderRecipe, seat: c.seat, x: c.x, teaNeed: !!c.teaNeed, teaTimer: c.teaTimer } : null; } catch(e){ return null; } })()`);
-    if (waiting && waiting.orderRecipe >= 0 && waiting.orderRecipe <= 3) { order = String(waiting.orderRecipe); waitingSeat = waiting; break; }
-    await sleep(400);
-  }
+  // 客人按游戏时钟进店。并发渲染时一帧可能耗时很久，用实际更新推进到入座，
+  // 让倒茶和烹饪始终针对同一位客人。订单、座位和耐心仍由营业逻辑产生。
+  const waitingSeat = await s.evStrict(`(() => {
+    for (let frame = 0; frame < 900; frame++) {
+      const c = Restaurant.debugState.customers.find(c => c.state === 'waiting');
+      if (c) return { orderRecipe: c.orderRecipe, seat: c.seat, x: c.x, teaNeed: c.teaNeed, teaTimer: c.teaTimer };
+      Restaurant.update(1/60);
+    }
+    throw new Error('营业 15 秒后仍没有客人入座');
+  })()`);
+  const order = String(waitingSeat.orderRecipe);
   console.log('waiting order index:', order, 'seat:', JSON.stringify(waitingSeat));
-  // 等待气泡点击倒茶：无判定占用时点气泡中心（x, 444）应完成倒茶且不改金钱，
+  // 等待气泡点击倒茶：无判定占用时点气泡中心（debugState.bubbleY+32，俯视车道行）应完成倒茶且不改金钱，
   // teaServed 只计一次；随后照常开工判定，证明服务动作不干扰做菜主路径。
   if (waitingSeat) {
     const teaBefore = await ev(`Restaurant.debugState.teaServed`);
-    await ev(`Restaurant.onClick(${waitingSeat.x}, 444)`);
+    await ev(`Restaurant.onClick(${waitingSeat.x}, Restaurant.debugState.bubbleY + 32)`); // 气泡中心行读快照（与显示同源），不再抄旧正面行 444
     await sleep(200);
     const teaAfterState = await ev(`(function(){ var ds = Restaurant.debugState; var c = ds.customers.find(function(x){ return x.seat === ${waitingSeat.seat}; }); return { teaDone: c ? !!c.teaDone : null, teaNeed: c ? !!c.teaNeed : null, served: ds.teaServed, revenue: ds.revenue, tips: ds.tips, badReviews: ds.badReviews }; })()`);
     check(
@@ -120,19 +120,25 @@ try {
   const cookStarted = await waitFor(`Restaurant.debugState.cook !== null`, 5000);
   check('订单开火成功（cook 非空）', cookStarted === true, 'order=' + order);
   await shot('06_cook_judge');
-  // 读指针位置，进金区（±0.04）就按空格，最多 60 次轮询覆盖两段判定
-  let hits = 0;
-  for (let i = 0; i < 60 && hits < 4; i++) {
-    const z = await ev(`(function(){ try { var k = Restaurant.debugState.cook; if(!k) return 'nocook'; return Math.abs(k.t - k.zoneCenter) <= 0.04 ? 'hit' : 'wait'; } catch(e){ return 'err'; } })()`);
-    if (z === 'hit') {
-      await key('keyDown', 'Space', 32); await key('keyUp', 'Space', 32);
-      hits++;
+  // 分开读取和发送按键会把浏览器往返延迟算进判定，快指针在两次调用间可能已离开金区。
+  // 在同一游戏帧内观察和按键。游戏仍自行决定得分、段数、客人状态和出菜结果。
+  const judged = await s.evStrict(`(() => {
+    let presses = 0;
+    for (let frame = 0; frame < 720; frame++) {
+      const cook = Restaurant.debugState.cook;
+      if (!cook) break;
+      if (Math.abs(cook.t - cook.zoneCenter) <= .04) {
+        for (const type of ['keydown','keyup']) {
+          window.dispatchEvent(new KeyboardEvent(type,{ code:'Space',key:' ',cancelable:true }));
+        }
+        presses++;
+      }
+      Restaurant.update(1/120);
     }
-    await sleep(80);
-  }
-  console.log('judge hits:', hits);
-  await waitFor(`Restaurant.debugState.dishes >= 1`, 8000);
-  const dishesServed = await ev(`Restaurant.debugState.dishes`);
+    return { presses, dishes:Restaurant.debugState.dishes };
+  })()`);
+  check('两段火候各按一次空格',judged.presses === 2,JSON.stringify(judged));
+  const dishesServed = judged.dishes;
   console.log('dishes served:', dishesServed);
   check('至少完成一道菜的判定并出菜', dishesServed >= 1, 'dishes=' + dishesServed);
   await shot('07_cook_done');
@@ -147,7 +153,7 @@ try {
       var ds = Restaurant.debugState;
       if (ds.cook) { Restaurant.onClick(640, 444); return 'judge'; }
       var w = ds.customers.find(function(x){ return x.state === 'waiting'; });
-      if (w) { Restaurant.onClick(w.x, 444); Restaurant.onKey({ key: String(w.orderRecipe + 1), preventDefault: function(){} }); return 'cook' + w.orderRecipe; }
+      if (w) { Restaurant.onClick(w.x, Restaurant.debugState.bubbleY + 32); Restaurant.onKey({ key: String(w.orderRecipe + 1), preventDefault: function(){} }); return 'cook' + w.orderRecipe; } // 气泡行读快照同上
       return 'idle';
     })()`);
     void extraCook;
@@ -169,7 +175,8 @@ try {
        * 放进同一座位（busy 重新变真），隔帧采样会把这条合法生产路径误报成未释放。
        * 真正的契约是点击当帧 dirty 清除、座位释放、计数加一且声誉不变。 */
       const seatX = await ev(`Restaurant.debugState.seatXs[${dirtySeat.seat}]`);
-      const afterClean = await ev(`Restaurant.onClick(${seatX}, 528); (function(){ var ds = Restaurant.debugState; var s = ds.seats[${dirtySeat.seat}]; return { dirty: !!s.dirty, busy: !!s.busy, cleaned: ds.tableCleaned, rep: ds.reputation, bad: ds.badReviews }; })()`);
+      // 清桌落点行读快照盘位行 dirtyPlateY（台面行），不再抄旧前面板行 528。
+      const afterClean = await ev(`Restaurant.onClick(${seatX}, Restaurant.debugState.dirtyPlateY + 8); (function(){ var ds = Restaurant.debugState; var s = ds.seats[${dirtySeat.seat}]; return { dirty: !!s.dirty, busy: !!s.busy, cleaned: ds.tableCleaned, rep: ds.reputation, bad: ds.badReviews }; })()`);
       await sleep(300);
       check(
         '吃完离店脏桌可点击清理且不改声誉',
@@ -194,6 +201,11 @@ try {
     nightState === true && !!nightResult && nightResult.dishes >= 1,
     JSON.stringify(nightResult),
   );
+  // 面板动画结束后的金额应与存档相同，不能把本晚还款额当成还款前的总债务。
+  const showsDebt = await waitFor(`[...document.querySelectorAll('.result-price')].some(el =>
+    el.textContent.includes('还款后 ' + Math.max(0, Game.S.debt).toLocaleString('en-US') + '円'))`, 6000);
+  const shown = await ev(`[...document.querySelectorAll('.result-price')].map(el => el.textContent)`);
+  check('打烊面板显示实际结算后的债务', showsDebt === true, JSON.stringify(shown));
   await shot('08_night_settle');
 
   // 8. 打烊结算 → 继续。普通夜晚结算后 afterNight 直接进入 Hub，而不是

@@ -10,7 +10,7 @@
  */
 import { GAME_URL, sleep, launchSession } from './cdp.ts';
 
-const s = await launchSession({ port: 9433, profile: '/tmp/dave-tools', label: 'tools' });
+const s = await launchSession({ profile: '/tmp/dave-tools', label: 'tools' });
 try {
   const send = s.send;
   const evalPage = s.ev;
@@ -67,7 +67,11 @@ try {
       window.dispatchEvent(new KeyboardEvent('keydown', { code: keyX }));
       window.dispatchEvent(new KeyboardEvent('keydown', { code: keyY }));
       window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Space' }));
-      for (var i = 0; i < 300; i++) {
+      // 两倍地图第一批鱼离画面更远（刷鱼锚点按屏外 120px，地图中心出生后最近鱼可达 800px+）：
+      // 按欧氏距离估帧数并留余量，避免旧 300 帧在新图里够不着鱼就空拍。
+      var distFish = Math.hypot(best.x - p0.x, best.y - p0.y);
+      var maxFrames = Math.max(300, Math.ceil(distFish / 2.6) * 3);
+      for (var i = 0; i < maxFrames; i++) {
         Diving.update(1/60);
         if (Diving.hudData.photos > 0) break;
       }
@@ -90,38 +94,55 @@ try {
   check('相机模式下按空格只快门不开火', !!(photoWorks && photoWorks.harpoons === 0), 'harpoons=' + (photoWorks && photoWorks.harpoons));
 
   /* ---------- 2b. 演示拍摄点：靠近浅海点位拍照写入独立字段 ---------- */
+  // 路径测试固定鱼群，避免随机攻击将玩家击退到取景范围外。单次同步执行后恢复随机源。
   const demoSpotWorks = await evalPage(`(function(){
-    var S = Save.defaultState();
-    Diving.start({ S: S });
-    Diving.useTool('camera');
-    var spots = (typeof DATA !== 'undefined' && DATA.demoPhotoSpots) || [];
-    if (!spots.length) return { err: 'no-spots' };
-    var sp = spots[0];
-    function hold(code, frames) {
-      window.dispatchEvent(new KeyboardEvent('keydown', { code: code }));
-      for (var i = 0; i < frames; i++) {
-        Diving.update(1/60);
+    const original = Math.random;
+    let seed = 42;
+    Math.random = () => ((seed = Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296;
+    try {
+      var S = Save.defaultState();
+      Diving.start({ S: S });
+      Diving.useTool('camera');
+      var spots = (typeof DATA !== 'undefined' && DATA.demoPhotoSpots) || [];
+      if (!spots.length) return { err: 'no-spots' };
+      var sp = spots[0];
+      /* 两倍地图后出生到首个点位距离与方向都变了，不能再按住单个方向硬走：
+       * 每帧读活坐标按符号选键双向驱动，直到进入 220px 半径；帧预算按
+       * 欧氏距离除以巡航速度估算并留三倍余量。 */
+      var dist0 = Math.hypot(sp.x - Diving.debugState.player.x, sp.y - Diving.debugState.player.y);
+      var maxFrames = Math.max(600, Math.ceil(dist0 / 3.2) * 3);
+      var held = {};
+      function setKey(code, on) {
+        if (!!held[code] === on) return;
+        held[code] = on;
+        window.dispatchEvent(new KeyboardEvent(on ? 'keydown' : 'keyup', { code: code }));
+      }
+      for (var f = 0; f < maxFrames; f++) {
+        var pl = Diving.debugState.player;
+        setKey('KeyA', pl.x > sp.x + 30);
+        setKey('KeyD', pl.x < sp.x - 30);
+        // 先沿水面游过塔群，在拍摄点上方下潜。
+        const targetY = Math.abs(pl.x - sp.x) > 50 ? 140 : sp.y;
+        setKey('KeyW', pl.y > targetY + 20);
+        setKey('KeyS', pl.y < targetY - 20);
+        Diving.update(1 / 60);
         if (Diving.hudData.photoSpotId === sp.id) break;
       }
-      window.dispatchEvent(new KeyboardEvent('keyup', { code: code }));
-    }
-    /* 玩家初始 (1920,200)，浅海点位在 (1110,380)：纵向只差 180px，已小于 220px
-     * 的取景点半径，所以只需按住左键横向靠近；hold 在进入半径的那一帧就松开，
-     * 不会冲过头。旧版出生在 300 时是按住右键走。 */
-    hold('KeyA', 240);
-    var inRange = Diving.hudData.photoSpotId === sp.id;
-    var p = Diving.debugState.player;
-    if (inRange) {
-      window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Space' }));
-      for (var j = 0; j < 30; j++) Diving.update(1/60);
-      window.dispatchEvent(new KeyboardEvent('keyup', { code: 'Space' }));
-    }
-    return {
-      inRange: inRange, spotId: Diving.hudData.photoSpotId, player: p,
-      demo: S.demoPhotos, photos: Diving.hudData.photos,
-    };
+      setKey('KeyA', false); setKey('KeyD', false); setKey('KeyW', false); setKey('KeyS', false);
+      var inRange = Diving.hudData.photoSpotId === sp.id;
+      var p = Diving.debugState.player;
+      if (inRange) {
+        window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Space' }));
+        for (var j = 0; j < 30; j++) Diving.update(1/60);
+        window.dispatchEvent(new KeyboardEvent('keyup', { code: 'Space' }));
+      }
+      return {
+        inRange: inRange, spotId: Diving.hudData.photoSpotId, player: p,
+        demo: S.demoPhotos, photos: Diving.hudData.photos, hp: Diving.hudData.hp, finished: Diving.finished,
+      };
+    } finally { Math.random = original; }
   })()`);
-  check('演示拍摄点靠近后可拍照入册', !!(demoSpotWorks && demoSpotWorks.inRange && demoSpotWorks.demo && demoSpotWorks.demo['demo_spot_shallow_01']),
+  check('演示拍摄点靠近后可拍照入册', !!(demoSpotWorks && !demoSpotWorks.finished && demoSpotWorks.inRange && demoSpotWorks.demo && demoSpotWorks.demo[demoSpotWorks.spotId]),
     JSON.stringify(demoSpotWorks));
 
   /* ---------- 3. 潜艇旧工具：按原作删除后不得再被激活 ---------- */

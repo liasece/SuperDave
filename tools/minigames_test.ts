@@ -13,9 +13,9 @@
  *
  * 用法：node tools/minigames_test.ts
  */
-import { GAME_URL, sleep, launchSession } from './cdp.ts';
+import { GAME_URL, launchSession } from './cdp.ts';
 
-const s = await launchSession({ port: 9331, profile: '/tmp/dave-minigames', label: 'minigames', collectConsoleErrors: true });
+const s = await launchSession({ profile: '/tmp/dave-minigames', label: 'minigames', collectConsoleErrors: true });
 try {
   const evalPage = s.evStrict;
   const check = s.check;
@@ -182,6 +182,15 @@ try {
   })()`);
   check('海马赛跑未登记拒绝开局', !!(horseDenied && horseDenied.finished === true && horseDenied.reason === 'not-registered'),
     JSON.stringify(horseDenied));
+
+  const presses = await evalPage(`(() => {
+    Game.S.miniGames.seahorseRegistry = { registered: ['csv_seahorse'], bonusGranted: false };
+    Minigames.start({ S: Game.S, id: 'seahorse' });
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Space', cancelable: true }));
+    window.dispatchEvent(new KeyboardEvent('keyup', { code: 'Space' }));
+    return Minigames.debugState.race.mash;
+  })()`);
+  check('一次浏览器按键只推进一次海马连打', presses === 1, String(presses));
 
   /* ---- 6b) 海马连打时撞栏完赛同样发放贾氏海马：原作口径为参赛一次，不是必须获胜 ---- */
   const horseWin = await evalPage(`(function(){

@@ -15,9 +15,8 @@
  */
 import { GAME_URL, sleep, launchSession } from './cdp.ts';
 
-const s = await launchSession({ port: 9313, profile: '/tmp/dave-panels', label: 'panels' });
+const s = await launchSession({ profile: '/tmp/dave-panels', label: 'panels' });
 try {
-  const send = s.send;
   const evalPage = s.ev;
   const errors = s.errors;
   const PANELS = ['weapons', 'amulets', 'materials', 'quests', 'codex'];
@@ -219,6 +218,26 @@ try {
     afterEquip && afterEquip.equipped.length === 3 && afterEquip.fourthDisabled === true && afterEquip.slots === 3;
   console.log(`护符第三槽: ${okThirdSlot ? 'OK' : 'FAIL'} — ${JSON.stringify({ clicked: equipResult && equipResult.clicked, afterEquip })}`);
   if (!okThirdSlot) s.failed++;
+
+  // 商店交易当场生效。随后关闭面板并退出据点，帧末处理去向时不得重复扣款。
+  const purchase = await evalPage(`(() => {
+    Game.S.cash = 100000;
+    Game.S.upgrades.tank = 1;
+    Game.jump('shop');
+    const row = HubScene.debugPanel.visible.find(r => r.action?.a === 'buy' && r.action.id === 'tank');
+    if (!row || row.disabled) throw Error('找不到可购买的氧气瓶升级');
+    const expected = Game.S.cash - DATA.upgrades.tank.prices[1];
+    HubScene.onClick(640, row.y);
+    const receipt = { expected, cash: Game.S.cash, level: Game.S.upgrades.tank };
+    HubScene.onKey({ code: 'Escape' });
+    HubScene.onKey({ code: 'Escape' });
+    return { ...receipt, left: HubScene.finished };
+  })()`);
+  await s.waitFor("Game.state === 'hub' && !HubScene.finished", 5000);
+  const balance = await evalPage('({ cash: Game.S.cash, level: Game.S.upgrades.tank })');
+  s.check('升级在点击时结算一次，离场后余额与等级不变',
+    purchase.left && purchase.level === 2 && purchase.cash === purchase.expected &&
+    balance.level === 2 && balance.cash === purchase.expected, JSON.stringify({ purchase, balance }));
 
   s.finish('PANELS DONE');
 } catch (e) {

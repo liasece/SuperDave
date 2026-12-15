@@ -24,7 +24,13 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 const SUITES: Record<string, string> = {
+  architecture: 'architecture_test.ts',
+  gameplay: 'gameplay_test.ts',
+  voyage: 'voyage_test.ts',
+  voyage_browser: 'voyage_browser_test.ts',
+  lifecycle: 'lifecycle_test.ts',
   smoke: 'smoke.ts',
+  reef: 'reef_test.ts',
   single: 'single_test.ts',
   flow: 'flow_test.ts',
   systems: 'systems_test.ts',
@@ -36,6 +42,8 @@ const SUITES: Record<string, string> = {
   systems_settle: 'systems_settle_test.ts',
   shots: 'shots_test.ts',
   sceneui: 'scene_ui_test.ts',
+  service: 'service_test.ts',
+  preview: 'preview_test.ts',
 };
 
 function parseArgs(argv) {

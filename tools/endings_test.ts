@@ -18,7 +18,7 @@
  */
 import { GAME_URL, sleep, launchSession } from './cdp.ts';
 
-const s = await launchSession({ port: 9337, profile: '/tmp/dave-endings', label: 'endings', collectConsoleErrors: true, ignoreErrorPattern: /Script error|message handler/ });
+const s = await launchSession({ profile: '/tmp/dave-endings', label: 'endings', collectConsoleErrors: true, ignoreErrorPattern: /Script error|message handler/ });
 try {
   const evalPage = s.evStrict;
   const check = s.check;
@@ -48,17 +48,11 @@ async function runNightAndSettle() {
     S.icebox.clownfish = Math.max(S.icebox.clownfish || 0, 5);
   })()`);
 
-  await evalPage(`Restaurant.start(Game.S)`);
-  // Game.jump('restaurant') 会复用同一入口；直接 start 可避免 Hub 浮层残留时
-  // 游戏状态停在 Hub 而不是 restaurant（测试中此前实测过该路径）。
-  await evalPage(`(function(){
-    if (Game.state !== 'restaurant') Game.jump('restaurant');
-  })()`);
-  await waitFor(`Game.state === 'restaurant' && !!window.Restaurant`, 5000);
-  // start 入场是 pending：先经调试直达口进营业，再走真实 forceEnd 收摊。
-  await evalPage(`Restaurant.openNow()`);
-  await evalPage(`Restaurant.forceEnd()`);
-  await waitFor(`Game.state === 'night' && !!document.querySelector('.modal .btn')`, 5000);
+  // 进店与打烊都含按游戏时钟推进的动画。机器繁忙时等待真实状态，避免在过场中操作旧餐厅。
+  await evalPage(`Game.jump('restaurant')`);
+  await s.ready(`Game.state === 'restaurant' && Restaurant.debugState.phase === 'pending'`, 20000, '进入餐厅');
+  await evalPage(`Restaurant.openNow(); Restaurant.forceEnd()`);
+  await s.ready(`Game.state === 'night' && !!document.querySelector('.modal .btn')`, 20000, '打烊结算');
 
   const settle = await evalPage(`(function(){
     var before = { day: Game.S.day, cash: Game.S.cash, debt: Game.S.debt };
@@ -67,7 +61,7 @@ async function runNightAndSettle() {
     if (btn) btn.click();
     return before;
   })()`);
-  await sleep(500);
+  await s.ready(`!!document.querySelector('.dialog-box, .ending-title')`, 10000, '结局对话或标题');
   return settle;
 }
 
@@ -82,7 +76,7 @@ async function runNightAndSettle() {
   })()`);
   await runNightAndSettle();
   await clickDialogThrough();
-  await waitFor(`!!document.querySelector('.ending-title')`, 5000);
+  await s.ready(`!!document.querySelector('.ending-title')`, 10000, '显示结局');
   const victory = await evalPage(`(function(){
     var title = document.querySelector('.ending-title');
     return {
@@ -113,7 +107,7 @@ async function runNightAndSettle() {
   })()`);
   await runNightAndSettle();
   await clickDialogThrough();
-  await waitFor(`!!document.querySelector('.ending-title')`, 5000);
+  await s.ready(`!!document.querySelector('.ending-title')`, 10000, '显示结局');
   const defeat = await evalPage(`(function(){
     var title = document.querySelector('.ending-title');
     return {
@@ -135,9 +129,6 @@ async function runNightAndSettle() {
   );
 
   /* ---------- 3. Boss 排程路由 ---------- */
-  await s.reload();
-  await waitFor(`!!(window.Game && Game.S && Game.state === 'hub')`, 8000);
-
   const bossCases = [
     {
       name: '第一章未完成时结果页优先导向大王鱿鱼',
@@ -172,6 +163,9 @@ async function runNightAndSettle() {
   ];
 
   for (const bossCase of bossCases) {
+    // 两个用例都从第二天开始。每次从独立开局验证，避免沿用上一例当天的挑战记录。
+    await s.reload();
+    await s.ready(`!!(window.Game && Game.S && Game.state === 'hub')`, 8000, bossCase.name);
     await evalPage(`(function(){ var S = Game.S; ${bossCase.setup} })()`);
     // Game.jump 只会开启普通潜水；从 Results 退出后才由 afterResults 路由。
     // 直接启动下一潜的普通模式，再用真实「回船」按钮进入 results。

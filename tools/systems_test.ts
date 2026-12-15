@@ -8,7 +8,7 @@
  */
 import { GAME_URL, sleep, launchSession } from './cdp.ts';
 
-const s = await launchSession({ port: 9321, profile: '/tmp/dave-systems', label: 'systems' });
+const s = await launchSession({ profile: '/tmp/dave-systems', label: 'systems' });
 try {
   const send = s.send;
   const evalPage = s.ev;

@@ -7,8 +7,7 @@
  * 直接抛错；有的收控制台错误有的不收。修一处启动参数要改八个文件，漏一
  * 处就是隐形故障。样板自此只允许出现在这里，套件只写玩法断言。
  *
- * 隔离口径不变：每个套件仍用自己唯一的调试端口与 /tmp PROFILE，
- * 因此套件可以并发跑（tools/run.ts），localStorage 互不串扰。
+ * 每次启动使用独立的临时目录和由操作系统分配的端口，允许同一套件并发执行。
  *
  * 截图口径：s.shot() 默认不落盘（只返回 null），设 DAVE_SHOTS=1 才写
  * tools/shots/。验收看的是断言不是图片，截图是失败时的人工留证；
@@ -27,7 +26,7 @@
  *
  * 用法：
  *   import { launchSession } from './cdp.ts';
- *   const s = await launchSession({ port: 9321, profile: '/tmp/dave-systems' });
+ *   const s = await launchSession({ profile: '/tmp/dave-systems' });
  *   try {
  *     await s.navigate(GAME_URL + '?autostart=hub');
  *     await s.ready("Game.state === 'hub'", 8000);
@@ -54,7 +53,6 @@ export function shotsEnabled() {
 }
 
 export interface LaunchSessionOptions {
-  port: number;
   profile: string;
   label?: string;
   collectConsoleErrors?: boolean;
@@ -88,23 +86,32 @@ export interface CdpSession {
 }
 
 export async function launchSession({
-  port,
   profile,
   label = 'suite',
   collectConsoleErrors = false,
   ignoreErrorPattern = null,
 }: LaunchSessionOptions): Promise<CdpSession> {
-  if (!port) throw new Error('launchSession 需要 port（每个套件用自己唯一的调试端口，并发互不相撞）');
   if (!profile) throw new Error('launchSession 需要 profile（每个套件用自己唯一的 /tmp 目录，保证 localStorage 隔离）');
 
   const SHELL = resolveShell();
-  // 上次若被强杀，/tmp 里残留的 profile 会锁住新的 shell；启动前先清掉自己的目录。
-  try { fs.rmSync(profile, { recursive: true, force: true }); } catch (e) { /* 目录不存在是常态 */ }
+  // 调用方提供前缀。每个进程只会清理自己刚刚创建的目录。
+  profile = fs.mkdtempSync(profile + '-');
   const chrome = spawn(SHELL, [
     '--headless', '--disable-gpu', '--use-mock-keychain', '--no-first-run',
-    '--user-data-dir=' + profile, '--remote-debugging-port=' + port,
+    '--user-data-dir=' + profile, '--remote-debugging-port=0',
     '--window-size=1280,720', 'about:blank',
-  ], { stdio: 'ignore' });
+  ], { stdio: ['ignore', 'ignore', 'pipe'] });
+
+  // 只接受本进程启动时宣布的地址。探测固定端口会在两组验收并行时误连其他页面。
+  let port = 0;
+  let message = '';
+  chrome.stderr.setEncoding('utf8');
+  chrome.stderr.on('data', (chunk: string) => {
+    if (port) return;
+    message = (message + chunk).slice(-4096);
+    const ready = message.match(/DevTools listening on ws:\/\/127\.0\.0\.1:(\d+)\//);
+    if (ready) port = Number(ready[1]);
+  });
 
   let msgId = 0;
   const pending = new Map<number, { resolve: (v: any) => void; reject: (e: unknown) => void }>();
@@ -231,23 +238,28 @@ export async function launchSession({
   // 顺序不能反：监听挂在首批命令之后时，它们的响应无人接收会直接死锁
   // （cdp_test 曾经踩过这个坑）。
   const deadline = Date.now() + 10000;
-  let up = false;
-  while (Date.now() < deadline) {
-    try { if ((await fetch(`http://127.0.0.1:${port}/json/version`)).ok) { up = true; break; } } catch (e) { /* 还没起来 */ }
-    await sleep(150);
+  let pageTarget: { webSocketDebuggerUrl: string } | undefined;
+  while (Date.now() < deadline && chrome.exitCode === null && !pageTarget) {
+    if (port) {
+      try {
+        const list = await (await fetch('http://127.0.0.1:' + port + '/json')).json();
+        pageTarget = list.find((t) => t.type === 'page');
+      } catch {
+        // 调试服务刚开始监听时，首个页面可能还没有注册。
+      }
+    }
+    if (!pageTarget) await sleep(100);
   }
-  if (!up) {
-    await s.close();
-    throw new Error(`CDP 端口 ${port} 10 秒内没有起来（shell=${SHELL}）`);
-  }
-
-  const list = await (await fetch(`http://127.0.0.1:${port}/json`)).json();
-  const pageTarget = list.find((t) => t.type === 'page');
   if (!pageTarget) {
     await s.close();
-    throw new Error(`CDP /json 里没有 page target（端口 ${port}）`);
+    throw new Error('浏览器未在 10 秒内提供调试页面，程序路径为 ' + SHELL);
   }
+  s.port = port;
   ws = new WebSocket(pageTarget.webSocketDebuggerUrl);
+  ws.addEventListener('close', () => {
+    for (const request of pending.values()) request.reject(new Error('浏览器调试连接已断开'));
+    pending.clear();
+  });
   ws.addEventListener('message', (ev) => {
     let m;
     try { m = JSON.parse(ev.data); } catch (e) { return; }
@@ -265,12 +277,16 @@ export async function launchSession({
       recordError(m.params.args.map((a) => a.value || a.description || '').join(' '));
     }
   });
-  await new Promise((resolve, reject) => {
-    ws.addEventListener('open', resolve, { once: true });
-    ws.addEventListener('error', reject, { once: true });
-  });
-
-  await send('Runtime.enable');
-  await send('Page.enable');
-  return s;
+  try {
+    await new Promise((resolve, reject) => {
+      ws.addEventListener('open', resolve, { once: true });
+      ws.addEventListener('error', reject, { once: true });
+    });
+    await send('Runtime.enable');
+    await send('Page.enable');
+    return s;
+  } catch (error) {
+    await s.close();
+    throw error;
+  }
 }

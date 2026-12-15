@@ -32,7 +32,7 @@ const PAGES = [
   ['panel_quests', '?autostart=quests'],
 ];
 
-const s = await launchSession({ port: 9225, profile: '/tmp/dave-cdp-shots', label: 'shots' });
+const s = await launchSession({ profile: '/tmp/dave-cdp-shots', label: 'shots' });
 try {
   for (const [name, qs] of PAGES) {
     await s.navigate(GAME_URL + qs);
