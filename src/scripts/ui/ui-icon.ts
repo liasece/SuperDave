@@ -8,12 +8,10 @@
  */
 import { computed, type ComputedRef } from 'vue';
 import type { ActorsApi, ModelFramePort } from '../support/ports';
-import type { Model3DApi } from '../render3d/model3d';
 
 export interface UiIconDeps {
   actors: ActorsApi;
   model: ModelFramePort;
-  model3d?: Model3DApi | null;
 }
 
 export interface IconView {
@@ -26,12 +24,13 @@ export function resolveIconView(deps: UiIconDeps, key: string | null | undefined
   const k = key ? String(key) : '';
   let modelUrl: string | null = null;
   try {
-    if (k && w === h && deps.actors.portraitUrl) {
-      modelUrl = deps.actors.portraitUrl(k, w);
-    }
-    if (!modelUrl && k && deps.model3d?.frameAtSec) {
-      const cv = deps.model3d.frameAtSec(k, 0, w, h);
-      if (cv) modelUrl = cv.toDataURL('image/png');
+    /* 人物 id（无冒号且在配置表里）只认头像入口 portraitUrl，它内部查唯一表得模型；
+     * 带命名空间的资源键（ui:/fish: 等）才直走模型通道——图标组件不得直写 chars: 键。 */
+    if (k.includes(':')) {
+      const frame = deps.model.modelFrame(k, w, h, 0);
+      if (frame) modelUrl = frame.toDataURL('image/png');
+    } else if (k) {
+      modelUrl = deps.actors.portraitUrl(k, Math.max(w, h));
     }
   } catch {
     modelUrl = null;

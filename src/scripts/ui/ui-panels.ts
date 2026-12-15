@@ -1,121 +1,104 @@
-/**
- * Vue 面板打开状态 — 只负责 panel id 与回调的单例协调。
- *
- * 因为旧 UI 与 UI2 是两个命令式模块，同一个 modal 不能同时打开，
- * 但标题屏与确认框、像素设置之间又允许叠加，所以这里不把所有面板
- * 都合并成一个互斥的 panel 字段；门面负责普通 modal 的互斥，
- * 标题屏、像素设置和确认框保留各自旧有的组合关系，组件再按
- * 投影里的状态渲染。这样既保持旧行为，也避免 Vue 组件彼此持锁。
- */
+import { uiProjection } from '../stores/ui-projection';
 
-export type PanelCloseHandler = ((id: string | null, action?: string) => void) | null;
+// 普通关闭、离场与用户明确选择继续的含义不同。先释放回调，再调用可能开启下一面板的业务代码。
+export function createPanels(play: (name: string) => void) {
+  let proceed: (() => void) | undefined;
+  let titleAction: ((action: string) => void) | undefined;
+  let confirm: (() => void) | undefined;
+  let pixelPick: ((n: number) => void) | undefined;
+  let returnToTitle = false;
 
-let modalClose: PanelCloseHandler = null;
-let fullClose: PanelCloseHandler = null;
-let titleAction: ((action: string) => void) | null = null;
-let pixelPick: ((n: number) => void) | null = null;
-let pixelValue = 1.3;
-let confirmAction: (() => void) | null = null;
-/* 菜单三栏（菜单域 #85）与店面五宫格（#277-#283）的宿主回调登记，与上面
- * title/pixel 同式：本文件只登记「谁接」，不持有业务状态；状态位在
- * ui-projection（panel.id='menu' / restaurantChrome），由组合根写入。 */
-export type MenuUiAction = 'confirm' | 'startService' | 'discardPool' | 'autoSupply' | 'enhance';
-export type MenuActionHandler = ((action: MenuUiAction, payload?: unknown) => void) | null;
-export type RestaurantTabHandler = ((tabId: string) => void) | null;
-let menuActionHandler: MenuActionHandler = null;
-let restaurantTabHandler: RestaurantTabHandler = null;
+  function close() {
+    proceed = undefined;
+    uiProjection.panel.id = null;
+    uiProjection.panel.S = null;
+    uiProjection.results = null;
+    uiProjection.night = null;
+    uiProjection.ending = null;
+    uiProjection.photoAlbum = null;
+  }
 
-export function setModalCloseHandler(fn: PanelCloseHandler): void {
-  modalClose = fn;
+  function clear() {
+    close();
+    titleAction = confirm = pixelPick = undefined;
+    returnToTitle = false;
+    uiProjection.pixel = null;
+    uiProjection.confirmOverwrite = false;
+    uiProjection.confirmResetOpen = false;
+  }
+
+  function open(id: NonNullable<typeof uiProjection.panel.id>, next?: () => void) {
+    clear();
+    uiProjection.panel.id = id;
+    proceed = next;
+  }
+
+  function showTitle(cb?: (action: string) => void) {
+    open('title');
+    titleAction = cb;
+  }
+
+  function confirmReset(cb?: () => void, overwrite = false) {
+    uiProjection.confirmResetOpen = true;
+    uiProjection.confirmOverwrite = overwrite;
+    confirm = cb;
+  }
+
+  function showPixelSettings(opts: { value: number; sizes?: number[]; onPick: (n: number) => void }) {
+    returnToTitle = uiProjection.panel.id === 'title';
+    uiProjection.pixel = { value: opts.value, sizes: opts.sizes?.slice() ?? [1, 1.5, 2, 3, 4, 5] };
+    uiProjection.panel.id = 'pixel';
+    pixelPick = opts.onPick;
+  }
+
+  function runTitleAction(action: 'reset' | 'new' | 'challenge' | 'continue') {
+    const fn = titleAction;
+    // 重置只清除存档。用户仍需在标题页选择开始游戏。
+    if (action !== 'reset') clear();
+    fn?.(action);
+  }
+
+  const actions = {
+    close() {
+      play('menu');
+      close();
+    },
+    proceed() {
+      play(uiProjection.panel.id === 'night' ? 'coin' : 'menu');
+      const next = proceed;
+      close();
+      next?.();
+    },
+    title(action: 'reset' | 'new' | 'challenge' | 'continue') {
+      play('menu');
+      if (action === 'reset' || (action !== 'continue' && uiProjection.title.hasSave)) {
+        confirmReset(() => runTitleAction(action), action !== 'reset');
+      } else runTitleAction(action);
+    },
+    confirm(accepted: boolean) {
+      play(accepted ? 'bad' : 'menu');
+      const fn = confirm;
+      confirm = undefined;
+      uiProjection.confirmResetOpen = false;
+      uiProjection.confirmOverwrite = false;
+      if (accepted) fn?.();
+    },
+    pickPixel(value: number) {
+      pixelPick?.(value);
+    },
+    closePixel() {
+      pixelPick = undefined;
+      uiProjection.pixel = null;
+      uiProjection.panel.id = returnToTitle ? 'title' : null;
+      returnToTitle = false;
+    },
+    closeDebugNav() {
+      play('menu');
+      uiProjection.debugNav.open = false;
+    },
+  };
+
+  return { actions, open, clear, showTitle, showPixelSettings, confirmReset };
 }
 
-export function setFullCloseHandler(fn: PanelCloseHandler): void {
-  fullClose = fn;
-}
-
-export function takeModalClose(): PanelCloseHandler {
-  const fn = modalClose;
-  modalClose = null;
-  return fn;
-}
-
-export function takeFullClose(): PanelCloseHandler {
-  const fn = fullClose;
-  fullClose = null;
-  return fn;
-}
-
-export function invokeModalClose(id: string | null = null, action?: string): void {
-  const fn = takeModalClose();
-  if (fn) fn(id, action);
-}
-
-export function invokeFullClose(id: string | null = null, action?: string): void {
-  const fn = takeFullClose();
-  if (fn) fn(id, action);
-}
-
-export function setTitleAction(fn: ((action: string) => void) | null): void {
-  titleAction = fn;
-}
-
-export function invokeTitleAction(action: string): void {
-  const fn = titleAction;
-  titleAction = null;
-  if (fn) fn(action);
-}
-
-export function setPixelPick(fn: ((n: number) => void) | null, value: number): void {
-  pixelPick = fn;
-  pixelValue = value;
-}
-
-export function invokePixelPick(n: number): void {
-  pixelValue = n;
-  if (pixelPick) pixelPick(n);
-}
-
-export function getPixelValue(): number {
-  return pixelValue;
-}
-
-export function setConfirmAction(fn: (() => void) | null): void {
-  confirmAction = fn;
-}
-
-export function invokeConfirmAction(): void {
-  const fn = confirmAction;
-  confirmAction = null;
-  if (fn) fn();
-}
-
-export function clearAllPanelHandlers(): void {
-  modalClose = null;
-  fullClose = null;
-  titleAction = null;
-  pixelPick = null;
-  confirmAction = null;
-  menuActionHandler = null;
-  restaurantTabHandler = null;
-}
-
-/** 菜单动作用（MenuPanel 确认/开始营业/废弃菜单池/自动供应/强化落点）。
- *  payload 形状见 ui-projection.MenuConfirmPayload；未登记时静默（面板仍可
- *  纯本地编排并直写 S.restaurant.menu，宿主只负责同步餐厅份量池与开店）。 */
-export function setMenuActionHandler(fn: MenuActionHandler): void {
-  menuActionHandler = fn;
-}
-
-export function invokeMenuAction(action: MenuUiAction, payload?: unknown): void {
-  if (menuActionHandler) menuActionHandler(action, payload);
-}
-
-/** 五宫格点格（RestaurantChrome）：tabId 为 menu/research/staff/ingredients/decor。
- *  灰锁态由组件拦下不调用，宿主收到后决定开面板还是切 pending 态。 */
-export function setRestaurantTabHandler(fn: RestaurantTabHandler): void {
-  restaurantTabHandler = fn;
-}
-
-export function invokeRestaurantTab(tabId: string): void {
-  if (restaurantTabHandler) restaurantTabHandler(tabId);
-}
+export type PanelActions = ReturnType<typeof createPanels>['actions'];

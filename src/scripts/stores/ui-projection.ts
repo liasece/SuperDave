@@ -1,23 +1,6 @@
-/**
- * panel.S 须以 markRaw 写入：它是完整存档对象（普通数据，不是界面状态），
- * 若被深度 reactive 包裹，面板任一字段的派生计算都会订阅整棵存档树，
- * 而宿主回写同一引用时又会触发全树重跑——点「营业」就是这样把主线程转死的。
- *
- * 界面投影状态 — Vue 界面层唯一的响应式状态面（R4）。
- *
- * 为什么单独一份投影：旧 UI 层把每条 toast、每行对话框、每个遮罩的
- * 显隐都写成命令式 DOM 操作，主控与场景只能通过方法调用间接改界面，
- * 界面状态散在闭包变量里无法从一处看全。现在把「界面上现在长什么样」
- * 收敛成这一个响应式对象：逻辑层通过 facade 方法写入投影，
- * Vue 组件只读投影渲染。投影不是第二份业务状态——存档与场景状态
- * 仍归逻辑层，投影只保存显示快照与回调，比如潜水数据由主控每帧
- * 喂进来、对话框行由调用方传入后在投影里逐字打出。
- *
- * 兼容面（A2）由 facade 在写入投影的同时保持：方法的签名、回调
- * 时机、DOM 类名与测试钉子（.title-buttons .btn、.dialog-box、
- * .modal .btn、.ending-title 等）全部以旧 ui.js/ui2.js 为准。
- */
-import { markRaw, reactive } from 'vue';
+// Vue 只订阅界面快照。面板临时借用完整存档时，写入方用 markRaw 保留原引用，
+// 避免组件意外订阅整份存档。草稿、关闭回调和计时器随各自的面板释放。
+import { reactive } from 'vue';
 import type { GameState } from '../support/types';
 
 /** 打字机进行中的一条对话行（name 空则不渲染名字行）。 */
@@ -120,19 +103,10 @@ export type PanelId =
   | 'pixel'
   | 'confirmReset'
   | 'photoAlbum'
-  /* 菜单三栏面板（菜单域 #85）：与既有面板同约定时 panel.id==='menu' 显示，
-   * 数据切片走下面的 menu 字段；谁打开（骨架域菜单入口 / hub 厨房点）由组合根
-   * 写 panel.id + panel.S，口径在回执接口说明里写死给主代理集成。 */
-  | 'menu';
+  | 'menu'
+  | 'dining'
+  | 'harbour';
 
-/** 菜单三栏的显示切片（非业务状态源，业务真值在存档 restaurant.menu，见 save.ts）。 */
-export interface MenuProjectionState {
-  selectedRecipeId: string | null;
-  /** 左栏黄高亮槽下标（#88：选中空槽保持待选、点中栏菜落此槽）。 */
-  activeSlotIndex: number;
-  sortKey: 'obtained' | 'tastiness';
-  autoSupply: boolean;
-}
 /** 面板向宿主回告的载荷（自动供应/开始营业/废弃菜单池共用一条签名）。 */
 export interface MenuConfirmPayload {
   slots: Array<string | null>;
@@ -155,6 +129,12 @@ export interface RestaurantTabState {
   badgeN: boolean;
 }
 export interface RestaurantChromeState {
+  recipes: import('../support/types').RecipeDef[];
+  goal?: { label: string; key: string; quota: number; best: number };
+  voyageReady?: boolean;
+  day: number;
+  status: import('../features/restaurant/contracts').ServiceStatus | null;
+  tool: RestaurantTabId | null;
   visible: boolean;
   mode: RestaurantChromeMode;
   cash: number;
@@ -196,7 +176,9 @@ export function restaurantTabsForMode(
 export function defaultRestaurantChrome(): RestaurantChromeState {
   return {
     visible: false,
+    recipes: [],
     mode: 'locked',
+    day: 1, status: null, tool: null,
     cash: 0,
     goodReviews: 0,
     goodReviewTarget: null,
@@ -216,6 +198,7 @@ export interface PanelState {
 
 /** 面板打开参数按编号保存，回调只留一份语义明确的引用，避免组件直接持有调用方闭包。 */
 export interface UiProjection {
+  harbour: import('../support/types').HarbourView | null;
   diveHud: DiveHudState;
   genericHudVisible: boolean;
   genericHudEntries: HudEntry[];
@@ -244,9 +227,7 @@ export interface UiProjection {
   feedbacks: FeedbackItem[];
   /** panel.S 存的是原样存档引用，写入时统一走 markRaw（见文件头注释），读出即原对象。 */
   panel: PanelState;
-  /** 菜单三栏切片：null 表示未打开过；打开时由宿主或 MenuPanel 自写。 */
-  menu: MenuProjectionState | null;
-  /** 店面 chrome 切片（头部三件/横幅/五宫格）：骨架域写、RestaurantChrome 只读。 */
+  /** 餐厅界面由 runtime/dining.ts 同步，RestaurantChrome 只读。 */
   restaurantChrome: RestaurantChromeState;
   title: { hasSave: boolean };
   results: { data: Record<string, unknown> } | null;
@@ -254,6 +235,7 @@ export interface UiProjection {
   ending: { win: boolean; data: Record<string, unknown> } | null;
   pixel: { value: number; sizes: number[] } | null;
   confirmResetOpen: boolean;
+  confirmOverwrite: boolean;
   photoAlbum: { S: unknown } | null;
   debugNav: { current: string; open: boolean };
   vignetteOn: boolean;
@@ -277,6 +259,7 @@ export function nextFeedbackId(): number {
 }
 
 export const uiProjection: UiProjection = reactive({
+  harbour: null,
   diveHud: {
     visible: false,
     oxygen: 0,
@@ -334,7 +317,6 @@ export const uiProjection: UiProjection = reactive({
   rewardFlies: [],
   feedbacks: [],
   panel: { id: null, S: null },
-  menu: null,
   restaurantChrome: defaultRestaurantChrome(),
   title: { hasSave: false },
   results: null,
@@ -342,6 +324,7 @@ export const uiProjection: UiProjection = reactive({
   ending: null,
   pixel: null,
   confirmResetOpen: false,
+  confirmOverwrite: false,
   photoAlbum: null,
   debugNav: { current: '', open: false },
   vignetteOn: false,

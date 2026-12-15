@@ -71,7 +71,6 @@ const fishShotCount = computed(() => infos.value.filter((e) => !!e.fishId).lengt
 
 <template>
   <div
-    v-if="uiProjection.panel.id === 'photoAlbum'"
     class="overlay"
     style="position:absolute;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;"
   >
@@ -93,7 +92,7 @@ const fishShotCount = computed(() => infos.value.filter((e) => !!e.fishId).lengt
         </div>
 
         <div v-if="!infos.length" class="shop-desc" style="padding:18px 6px;text-align:center;opacity:0.8;">
-          还没有照片。潜水时按 F 进入拍照模式，取景框变绿时按下快门，照片会自动入册。
+          还没有照片。潜水时按 C 进入拍照模式，取景框变绿时按空格，照片会自动入册。
         </div>
         <div v-else class="codex-grid">
           <div v-for="info in infos" :key="info.id" class="codex-card">

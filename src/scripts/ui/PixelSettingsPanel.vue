@@ -8,12 +8,12 @@ const props = defineProps<{
 }>();
 
 const pixel = computed(() => uiProjection.pixel);
-const value = computed(() => pixel.value?.value ?? 2);
+const value = computed(() => pixel.value?.value ?? 1.3);
 const sizes = computed(() => pixel.value?.sizes ?? [1, 2, 3, 4, 5]);
 
 /* 输入框与外部粒度双向同步：面板打开时用当前粒度填充，选按钮时跟着变；
  * 用户直接键入时先不回填，失焦或回车才提交，避免打字中途被重渲染打断。
- * 提交后由 pickPixelFromVue 把 uiProjection.pixel.value 回写成实际粒度，watch 随即刷新输入框。 */
+ * 提交后由运行端把 uiProjection.pixel.value 回写成实际粒度，watch 随即刷新输入框。 */
 const inputText = ref('');
 const isEditing = ref(false);
 
@@ -33,13 +33,13 @@ function commitInput(): void {
   isEditing.value = false;
   const n = Number.parseFloat(inputText.value);
   if (Number.isFinite(n)) props.onPick(n);
-  else inputText.value = formatNum(value.value);
+  inputText.value = formatNum(value.value);
 }
 </script>
 
 <template>
   <div
-    v-if="uiProjection.panel.id === 'pixel' && pixel"
+    v-if="pixel"
     class="overlay"
     style="position:absolute;inset:0;z-index:80;display:flex;align-items:center;justify-content:center;"
     @click.self="props.onClose"
@@ -51,7 +51,7 @@ function commitInput(): void {
       </div>
       <div class="modal-body">
         <div style="line-height:1.6;opacity:0.9;margin-bottom:14px;">
-          选择画面像素块的边长：负数是超采样倍率（越负越细腻平滑），正数是像素块边长（越大越粗），支持小数；选好或输入后立刻应用到全部场景，粒度会记住。
+          像素块越小，画面越细腻。你可以输入 0.25 到 5 之间的小数，默认值为 1.3。
         </div>
         <div style="display:flex;gap:8px;align-items:center;justify-content:center;margin-bottom:12px;">
           <label for="pixel-size-input" style="font-size:13px;opacity:0.85;">像素粒度</label>
@@ -60,7 +60,7 @@ function commitInput(): void {
             v-model="inputText"
             type="text"
             inputmode="decimal"
-            placeholder="如 1.5 或 -0.5"
+            placeholder="例如 1.3"
             style="width:110px;padding:6px 10px;font-size:14px;text-align:center;"
             @focus="isEditing = true"
             @blur="commitInput"

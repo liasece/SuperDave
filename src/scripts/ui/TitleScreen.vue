@@ -1,9 +1,11 @@
 <script setup lang="ts">
+import { LEGS, REGIONS } from '../data/voyages';
 import { computed } from 'vue';
 import { uiProjection } from '../stores/ui-projection';
 
 const props = defineProps<{
   onNew(): void;
+  onChallenge(): void;
   onContinue(): void;
   onReset(): void;
 }>();
@@ -25,7 +27,6 @@ const bubbles = Array.from({ length: 9 }, (_, i) => ({
 
 <template>
   <div
-    v-if="uiProjection.panel.id === 'title'"
     class="title-screen"
     style="position:absolute;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;text-align:center;box-sizing:border-box;padding:24px;background:linear-gradient(180deg,#0e5e91 0%,#0a3f6b 45%,#06263f 75%,#031424 100%);"
   >
@@ -49,10 +50,15 @@ const bubbles = Array.from({ length: 9 }, (_, i) => ({
         }"
       />
     </div>
-    <div class="title-logo">潜水员戴夫 demo：蓝洞寿司之味</div>
-    <div class="title-sub">白天潜水抓鱼，夜晚经营寿司店，尽快还清 500,000 円的债务！</div>
+    <div class="title-logo">Super 戴夫</div>
+    <div class="title-sub">沿着浮标完成四段航线，把白天的渔获变成晚市的招牌菜。</div>
+    <div class="route-sample">
+      <span v-for="(name, i) of REGIONS" :key="name">
+        <b>0{{ i + 1 }}</b> {{ name }}
+      </span>
+    </div>
     <div class="title-buttons">
-      <button type="button" class="btn btn-primary" @click="props.onNew">新游戏</button>
+      <button type="button" class="btn btn-primary" @click="props.onNew">月湾航季 · {{ LEGS.length }} 航次</button>
       <button
         type="button"
         class="btn"
@@ -60,7 +66,14 @@ const bubbles = Array.from({ length: 9 }, (_, i) => ({
         :style="!hasSave ? { opacity: '0.45' } : undefined"
         @click="props.onContinue"
       >继续游戏</button>
+      <button type="button" class="btn" @click="props.onChallenge">十日还债挑战</button>
       <button type="button" class="btn btn-danger" @click="props.onReset">重置存档</button>
     </div>
+    <small>两个模式共用一个存档。每次返港和打烊都会自动保存。</small>
   </div>
 </template>
+<style scoped>
+.route-sample {display:flex;align-items:center;gap:32px;margin:12px 0 20px;color:#d0f7ff;font-weight:700}
+.route-sample b {color:#ffc964;margin-right:7px}
+.title-screen small {color:#b2d5e6;font-size:15px}
+</style>

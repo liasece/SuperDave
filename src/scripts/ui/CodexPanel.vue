@@ -58,7 +58,6 @@ const cardLine = computed(() => {
 
 <template>
   <div
-    v-if="uiProjection.panel.id === 'codex'"
     class="overlay"
     style="position:absolute;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;"
   >

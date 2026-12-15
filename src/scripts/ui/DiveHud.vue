@@ -3,11 +3,6 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { uiProjection } from '../stores/ui-projection';
 import UiIcon from './UiIcon.vue';
 import type { UiIconDeps } from './ui-icon';
-import { diveHudExt, type DiveHudExtState } from './ui-facade';
-
-/* 扩展字段走 facade 的 diveHudExt 单点入口（见 ui-facade 顶部，#46/#59/#175）：
- * oxygenRatio 供盘色插值，weaponIcon 供主武器槽图标，两字段主代理整合后应并入 DiveHudState。 */
-const hudExt = computed<DiveHudExtState>(() => diveHudExt());
 
 const props = defineProps<{ deps: UiIconDeps; onEndDive?: () => void }>();
 
@@ -26,7 +21,7 @@ const debugTopHud = computed(() => {
   }
 });
 const o2Ratio = computed(() => {
-  const r = hudExt.value.oxygenRatio;
+  const r = hud.value.oxygenRatio;
   if (typeof r === 'number' && Number.isFinite(r)) return clamp01(r);
   const max = hud.value.oxygenMax || 100;
   return clamp01(hud.value.oxygen / max);
@@ -63,24 +58,6 @@ const carryWeightText = computed(() => `${(hud.value.carryWeight || 0).toFixed(1
 const carryCapText = computed(() => `${(hud.value.carryCap > 0 ? hud.value.carryCap : 185).toFixed(1)}`);
 /* carryRatio 原先供顶条载重条使用；顶条降级后不再需要，但保留给调试条与后续满载变色复用。 */
 void computed(() => (hud.value.carryCap > 0 ? Math.min(1, hud.value.carryWeight / hud.value.carryCap) : 0));
-/* 三槽标题与键标（#176/#180/#183/#184/#185）：槽语义对齐武器池——鱼叉槽 / 副位 / 主枪；
- * 键标做可替换层：PC 用圆三角叉字母，默认按图 07 的 PC 布局渲染 C/R/Tab，
- * 手柄布局由 ?input=pad 打开以验证同框换标（真实输入设备检测归水下域，见跨文件规格）。 */
-const gamepadMode = computed(() => {
-  try {
-    return new URLSearchParams(window.location.search).get('input') === 'pad';
-  } catch {
-    return false;
-  }
-});
-const slotTau = computed(() => (gamepadMode.value ? '△' : 'Tab'));
-const slotCircle = computed(() => (gamepadMode.value ? '○' : 'C'));
-const slotCross = computed(() => (gamepadMode.value ? '✕' : 'R'));
-/* DebugNav 与静音/像素徽（#420/#421/#422）：这些是开发期控件，正式构建（production）不渲染；
- * 本组件只负责声明意图，App.vue 里的实际 DOM 仍需由其 owner 加同款 import.meta.env.PROD 守卫，
- * 见回执跨文件规格。这里声明正式构建意图，潜水段内不额外渲染任何调试徽。 */
-const isProdBuild = computed(() => import.meta.env.PROD === true);
-void isProdBuild;
 /* 捕获卡（截图左上）：capture() 写入投影后组件自己计时退场，连点捕获换新卡时重置计时。 */
 const card = computed(() => uiProjection.captureCard);
 const cardAge = ref(0);
@@ -164,13 +141,6 @@ const cardStars = computed(() => Array.from({ length: 3 }, (_, i) => card.value 
       </div>
     </div>
 
-    <!-- 右上小控键组（#50/#206/#207）：原作潜水独有，两侧黑底圆角小键（十字与对勾），
-         尺寸极小，只在潜水进行中渲染；纯展示件，不绑点击语义，真键位由水下域接线。 -->
-    <div v-if="!resultsOpen" class="dive-mini-controls" aria-hidden="true">
-      <span class="dive-mini-btn" title="方向">✚</span>
-      <span class="dive-mini-btn" title="确认">✓</span>
-    </div>
-
     <!-- 左下氧气深度盘（#47/#59/#60/#61/#201/#202）：唯一常驻数值区。
          盘内只留纯数字（去 O₂ 前缀），圆环按 ratio 做红橙青 RGB 插值；
          右侧信息板与圆盘合为一个深蓝灰容器，gap 收至 0 做到紧贴，斜切角拼合。 -->
@@ -185,48 +155,20 @@ const cardStars = computed(() => Array.from({ length: 3 }, (_, i) => card.value 
         </div>
       </div>
       <div class="dive-depth-stack" :class="{ 'carry-full-state': hud.carryFull }">
-        <span class="dive-depth-zone">{{ hud.depthZoneLabel || hud.zone || 'Normal Depth' }}</span>
+        <span class="dive-depth-zone">{{ hud.zone }}　<span style="color:#ff9890">{{ '♥'.repeat(hud.hp) }}</span></span>
         <span class="dive-depth-num"><span class="dive-depth-arrow">▸</span> {{ depthText }}<span class="dive-depth-unit">米</span></span>
         <span class="dive-carry" :class="{ full: hud.carryFull }">▣ {{ carryWeightText }}/{{ carryCapText }}公斤</span>
       </div>
     </div>
 
-    <!-- 右下武器三槽（#49/#175/#176/#181/#182/#183/#184/#185/#387/#388/#389/#390/#411）：
-         语义对齐武器池——鱼叉槽（灰底圆键标）/ 副位（有工具显灰、无工具显青蓝空槽）/ 主枪（橙黄底）；
-         键标走可替换层（PC 圆三角叉字母 / 手柄符号同框换标），Lv 统一槽内小字。 -->
-    <div class="dive-weapon-bar">
-      <div class="dive-weapons-row">
-        <div class="dive-weapon-slot slot-aux" :title="'鱼叉'">
-          <span class="dive-weapon-key">{{ slotCircle }}</span>
-          <UiIcon :deps="props.deps" icon-key="ui:icon_harpoon" :width="30" :height="30" label="鱼叉" />
-          <span class="dive-weapon-lv">Lv.1</span>
-        </div>
-        <div
-          class="dive-weapon-slot"
-          :class="hud.toolIcon ? 'slot-aux' : 'slot-empty'"
-          :title="hud.toolName || '副位'"
-        >
-          <span class="dive-weapon-key">{{ slotTau }}</span>
-          <UiIcon v-if="hud.toolIcon" :deps="props.deps" :icon-key="hud.toolIcon" :width="30" :height="30" :label="hud.toolName || '副位'" />
-          <span v-else class="dive-weapon-empty-label">空</span>
-        </div>
-        <div class="dive-weapon-slot slot-main" :title="hud.weaponName || '主武器'">
-          <span class="dive-weapon-key">{{ slotCross }}</span>
-          <UiIcon v-if="hudExt.weaponIcon" :deps="props.deps" :icon-key="hudExt.weaponIcon" :width="30" :height="30" :label="hud.weaponName || '主武器'" />
-          <span v-else class="dive-weapon-glyph">🔱</span>
-          <span class="dive-weapon-lv">Lv.{{ hud.weaponLevel }}</span>
-        </div>
-      </div>
-      <div class="dive-weapon-switch-hints">
-        <span>L1</span>
-        <span class="dive-weapon-switch-mid">切换</span>
-        <span>R1</span>
-      </div>
+    <div class="dive-help">
+      <b>{{ hud.toolName || hud.weaponName }}　·　冰柜 {{ hud.ice }}/{{ hud.iceMax }}</b>
+      <span>{{ hud.tool === 'camera' ? '空格拍照　C 收起相机' : hud.tool === 'drone' ? '空格捕获　F 收回无人机' : '点击目标捕鱼　C 相机　F 无人机' }}</span>
+      <small>方向键游动　P 暂停　{{ hud.isBoss ? '离场后改天再战' : '按住 M 查看海图' }}</small>
     </div>
-
   <!-- 结束本次潜水（#50/#208/#418/#419）：从右下武器区降级为右上小控键组下缘的小键，
        去箭头改纯文字，title 与 .stop 双保险保留；正式分工上也应收进暂停面板，
-       这里先占位小键避免与武器槽抢同一块屏幕，见回执跨文件规格。 -->
+       这里先占位小键避免与武器槽抢同一块屏幕。 -->
   <button
     v-if="!resultsOpen"
     type="button"
@@ -238,6 +180,10 @@ const cardStars = computed(() => Array.from({ length: 3 }, (_, i) => card.value 
 </template>
 
 <style scoped>
+.dive-help {position:absolute;right:18px;bottom:18px;display:grid;gap:6px;padding:12px 18px;border-radius:12px;color:white;background:#06263ddd;font:16px system-ui}
+.dive-help b {color:#ffdf81}
+.dive-help small {color:#c6f8ff;font-size:14px}
+
 /* 捕获卡：与截图同构——上黄下白、左缘斜切、右上 NEW 红章。
  * 宽度 256px 约屏宽五分之一（#51）：基准画布宽 1280 时 256 正好五分之一；
  * 位置贴左上（left 18 / top 18 与左下盘同边距口径），顶条已降为调试后不再下移避让。 */
@@ -290,9 +236,9 @@ const cardStars = computed(() => Array.from({ length: 3 }, (_, i) => card.value 
 
 /* 左下氧气深度盘（#60/#199/#200）：圆盘与信息板同属一个深蓝灰容器，gap=0 紧贴，
  * 板用斜切角与盘边拼合，不再是独立圆角小板。盘径 128px 为演示值（720 画高下约六分之一），
- * 正式径需截图对位后定表，见回执待核项。 */
+ * 正式径需截图对位后定表。 */
 .dive-o2-panel {
-  position: absolute; left: 18px; bottom: 18px;
+  position: absolute; left: 40px; bottom: 18px;
   display: flex; align-items: stretch; gap: 0;
   background: rgba(4,22,34,.82);
 }
@@ -365,7 +311,7 @@ const cardStars = computed(() => Array.from({ length: 3 }, (_, i) => card.value 
 }
 .dive-weapon-switch-mid { color: #9fd8ff; font-weight: 600; }
 /* 右上小控键组（#207）：极小黑底圆角，潜水段常驻；尺寸表为演示值，与右上现存
- * 音效/像素徽在 App.vue 里的自创键同区，正式对位后二选一，见回执规格。 */
+ * 音效/像素徽在 App.vue 里的自创键同区，正式对位后二选一。 */
 .dive-mini-controls {
   position: absolute; top: 18px; right: 18px;
   display: flex; gap: 8px; pointer-events: none; z-index: 10;
@@ -376,8 +322,8 @@ const cardStars = computed(() => Array.from({ length: 3 }, (_, i) => card.value 
   display: inline-flex; align-items: center; justify-content: center;
 }
 .dive-end-btn {
-  position: absolute; top: 60px; right: 18px; z-index: 10;
-  pointer-events: auto; font-size: 12px; padding: 4px 10px;
+  position: absolute; top: 56px; right: 12px; z-index: 10; background: #083349df;
+  pointer-events: auto; font-size: 14px; padding: 8px 14px;
 }
 .dive-top-hud { opacity: .92; }
 </style>

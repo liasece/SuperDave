@@ -29,116 +29,6 @@ interface DialogState {
   t0: number;
 }
 
-let state: DialogState | null = null;
-let keyboardBound = false;
-let onSfx: ((name: string) => void) | null = null;
-
-function speedFor(owner: DialogOwner): number {
-  return owner === 'ui2' ? 24 : 26;
-}
-
-function stopTimer(): void {
-  if (state?.timer) clearInterval(state.timer);
-  if (state) state.timer = null;
-}
-
-function setProjectionFromLine(index: number): void {
-  if (!state) return;
-  const line = state.lines[index];
-  if (!line) return;
-  uiProjection.dialog.open = true;
-  uiProjection.dialog.owner = state.owner;
-  uiProjection.dialog.name = line.name;
-  uiProjection.dialog.nameVisible = !!line.name;
-  uiProjection.dialog.portraitName = line.name;
-  uiProjection.dialog.portraitIcon = line.icon;
-  uiProjection.dialog.fullText = line.text;
-  uiProjection.dialog.shownText = '';
-  uiProjection.dialog.typing = !!line.text.length;
-}
-
-function renderLine(index: number): void {
-  if (!state) return;
-  stopTimer();
-  state.idx = index;
-  const line = state.lines[index];
-  if (!line) return;
-  setProjectionFromLine(index);
-  state.full = line.text;
-  if (!state.full.length) {
-    state.typing = false;
-    uiProjection.dialog.typing = false;
-    return;
-  }
-  const speed = speedFor(state.owner);
-  const owner = state.owner;
-  const full = state.full;
-  const t0 = Date.now();
-  state.t0 = t0;
-  state.typing = true;
-  state.timer = setInterval(() => {
-    if (!state || state.owner !== owner || state.full !== full) {
-      if (state?.timer) clearInterval(state.timer);
-      return;
-    }
-    const pos = Math.min(full.length, Math.floor((Date.now() - t0) / speed));
-    uiProjection.dialog.shownText = full.slice(0, pos);
-    if (pos >= full.length) {
-      state.typing = false;
-      uiProjection.dialog.typing = false;
-      stopTimer();
-    }
-  }, speed);
-}
-
-export function hideDialog(): void {
-  stopTimer();
-  state = null;
-  uiProjection.dialog.open = false;
-  uiProjection.dialog.owner = '';
-  uiProjection.dialog.typing = false;
-  uiProjection.dialog.shownText = '';
-}
-
-export function advanceDialog(): void {
-  if (!state) return;
-  if (state.typing) {
-    stopTimer();
-    state.typing = false;
-    uiProjection.dialog.typing = false;
-    uiProjection.dialog.shownText = state.full;
-    return;
-  }
-  onSfx?.('menu');
-  if (state.idx + 1 < state.lines.length) {
-    renderLine(state.idx + 1);
-    return;
-  }
-  const cb = state.cb;
-  hideDialog();
-  if (cb) cb();
-}
-
-function onDocumentKey(e: KeyboardEvent): void {
-  if (!state) return;
-  if (e.repeat) return;
-  const isUi = state.owner === 'ui';
-  const confirm = isUi
-    ? e.code === 'Space' || e.key === ' '
-    : e.code === 'Space' || e.key === ' ' || e.key === 'Enter';
-  if (confirm) {
-    e.preventDefault();
-    advanceDialog();
-  }
-}
-
-export function bindUiDialogKeyboard(sfx?: (name: string) => void): void {
-  if (sfx) onSfx = sfx;
-  if (keyboardBound || typeof document === 'undefined') return;
-  document.addEventListener('keydown', onDocumentKey);
-  keyboardBound = true;
-}
-
 function normalizeLines(lines: unknown, owner: DialogOwner): DialogInputLine[] {
   const out: DialogInputLine[] = [];
   if (owner === 'ui') {
@@ -173,36 +63,125 @@ function normalizeLines(lines: unknown, owner: DialogOwner): DialogInputLine[] {
   return out;
 }
 
-export function showDialog(
-  owner: DialogOwner,
-  lines: unknown,
-  cb?: (arg?: unknown) => void,
-): void {
-  stopTimer();
-  const list = normalizeLines(lines, owner);
-  if (!list.length) {
-    hideDialog();
-    if (typeof cb === 'function') cb();
-    return;
+export function createDialog(onSfx: (name: string) => void) {
+  let state: DialogState | null = null;
+
+  function speedFor(owner: DialogOwner): number {
+    return owner === 'ui2' ? 24 : 26;
   }
-  state = {
-    lines: list,
-    idx: 0,
-    cb: typeof cb === 'function' ? cb : null,
-    typing: false,
-    full: '',
-    timer: null,
-    owner,
-    t0: 0,
-  };
-  uiProjection.dialog.open = true;
-  renderLine(0);
-}
 
-export function hasOpenDialog(): boolean {
-  return !!state;
-}
+  function stopTimer(): void {
+    if (state?.timer) clearInterval(state.timer);
+    if (state) state.timer = null;
+  }
 
-export function resetDialogForInit(): void {
-  hideDialog();
+  function setProjectionFromLine(index: number): void {
+    if (!state) return;
+    const line = state.lines[index];
+    if (!line) return;
+    uiProjection.dialog.open = true;
+    uiProjection.dialog.owner = state.owner;
+    uiProjection.dialog.name = line.name;
+    uiProjection.dialog.nameVisible = !!line.name;
+    uiProjection.dialog.portraitName = line.name;
+    uiProjection.dialog.portraitIcon = line.icon;
+    uiProjection.dialog.fullText = line.text;
+    uiProjection.dialog.shownText = '';
+    uiProjection.dialog.typing = !!line.text.length;
+  }
+
+  function renderLine(index: number): void {
+    if (!state) return;
+    stopTimer();
+    state.idx = index;
+    const line = state.lines[index];
+    if (!line) return;
+    setProjectionFromLine(index);
+    state.full = line.text;
+    if (!state.full.length) {
+      state.typing = false;
+      uiProjection.dialog.typing = false;
+      return;
+    }
+    const speed = speedFor(state.owner);
+    const owner = state.owner;
+    const full = state.full;
+    const t0 = Date.now();
+    state.t0 = t0;
+    state.typing = true;
+    state.timer = setInterval(() => {
+      if (!state || state.owner !== owner || state.full !== full) {
+        if (state?.timer) clearInterval(state.timer);
+        return;
+      }
+      const pos = Math.min(full.length, Math.floor((Date.now() - t0) / speed));
+      uiProjection.dialog.shownText = full.slice(0, pos);
+      if (pos >= full.length) {
+        state.typing = false;
+        uiProjection.dialog.typing = false;
+        stopTimer();
+      }
+    }, speed);
+  }
+
+  function hideDialog(): void {
+    stopTimer();
+    state = null;
+    uiProjection.dialog.open = false;
+    uiProjection.dialog.owner = '';
+    uiProjection.dialog.typing = false;
+    uiProjection.dialog.shownText = '';
+  }
+
+  function advanceDialog(): void {
+    if (!state) return;
+    if (state.typing) {
+      stopTimer();
+      state.typing = false;
+      uiProjection.dialog.typing = false;
+      uiProjection.dialog.shownText = state.full;
+      return;
+    }
+    onSfx('menu');
+    if (state.idx + 1 < state.lines.length) {
+      renderLine(state.idx + 1);
+      return;
+    }
+    const cb = state.cb;
+    hideDialog();
+    if (cb) cb();
+  }
+
+  function handleDialogKey(e: KeyboardEvent): boolean {
+    if (!state) return false;
+    const confirm = e.code === 'Space' || e.key === ' ' || (state.owner === 'ui2' && e.key === 'Enter');
+    if (!confirm) return false;
+    e.preventDefault();
+    if (!e.repeat) advanceDialog();
+    return true;
+  }
+
+  function showDialog(owner: DialogOwner, lines: unknown, cb?: (arg?: unknown) => void): void {
+    stopTimer();
+    const list = normalizeLines(lines, owner);
+    if (!list.length) {
+      hideDialog();
+      if (typeof cb === 'function') cb();
+      return;
+    }
+    state = {
+      lines: list,
+      idx: 0,
+      cb: typeof cb === 'function' ? cb : null,
+      typing: false,
+      full: '',
+      timer: null,
+      owner,
+      t0: 0,
+    };
+    uiProjection.dialog.open = true;
+    renderLine(0);
+  }
+
+  return { showDialog, advanceDialog, hideDialog, handleDialogKey };
 }

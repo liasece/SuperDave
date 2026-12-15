@@ -6,9 +6,7 @@
  * 文本不会因为每个组件各写一份格式化函数而出现口径漂移。
  */
 
-export function clamp(v: number, lo: number, hi: number): number {
-  return v < lo ? lo : v > hi ? hi : v;
-}
+export { clamp } from '../support/values.ts';
 
 export function num(v: unknown, d = 0): number {
   const n = typeof v === 'number' ? v : Number.parseFloat(String(v));

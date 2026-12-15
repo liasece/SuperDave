@@ -20,7 +20,7 @@ const reason = computed(() => {
   const raw = data.value as Record<string, unknown>;
   return raw.reason != null ? String(raw.reason) : '';
 });
-const titleText = computed(() => (win.value ? '债务还清！寿司店正式属于你了！' : '游戏结束'));
+const titleText = computed(() => stats.value.legs ? '月湾航季圆满结束！' : (win.value ? '债务还清！寿司店正式属于你了！' : '游戏结束'));
 
 function stat(label: string, keys: string[], unit: string): { label: string; value: string } {
   const v = pickNum(stats.value, keys);
@@ -29,6 +29,7 @@ function stat(label: string, keys: string[], unit: string): { label: string; val
 }
 
 const rows = computed(() => [
+  ...(stats.value.legs ? [stat('完成航次',['legs'],'次'),stat('获得印章',['stamps'],'枚')] : []),
   stat('总捕获', ['totalCaught', 'caught', 'fishCaught'], '条'),
   stat('总营业额', ['totalRevenue', 'revenue'], 'yen'),
   stat('最佳一晚', ['bestNight', 'best'], 'yen'),
@@ -38,7 +39,6 @@ const rows = computed(() => [
 
 <template>
   <div
-    v-if="uiProjection.panel.id === 'ending'"
     class="ending-screen"
     style="position:absolute;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;padding:24px;box-sizing:border-box;background:radial-gradient(ellipse at center, rgba(6,38,63,0.92) 0%, rgba(2,14,22,0.98) 100%);"
   >

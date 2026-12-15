@@ -1,7 +1,28 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { uiProjection } from '../stores/ui-projection';
-import { DEBUG_NAV_ENTRIES } from './ui-facade';
+const DEBUG_NAV_ENTRIES = [
+  { id: 'title', name: '标题', ico: '🏠' },
+  { id: 'hub', name: '据点', ico: '🏪' },
+  { id: 'dive', name: '潜水', ico: '🤿' },
+  { id: 'boss', name: 'Boss', ico: '🦀' },
+  { id: 'restaurant', name: '餐厅', ico: '🍣' },
+  { id: 'farm', name: '养鱼场', ico: '🐟' },
+  { id: 'kelp', name: '海藻场', ico: '🌿' },
+  { id: 'landfarm', name: '陆地农场', ico: '🌾' },
+  { id: 'village', name: '鲛人村', ico: '🏘️' },
+  { id: 'minigame', name: '迷你游戏', ico: '🎮' },
+  { id: 'shop', name: '商店', ico: '🛒' },
+  { id: 'codex', name: '图鉴', ico: '📖' },
+  { id: 'weapons', name: '武器', ico: '🔫' },
+  { id: 'amulets', name: '护符', ico: '📿' },
+  { id: 'materials', name: '材料', ico: '💎' },
+  { id: 'quests', name: '任务', ico: '📜' },
+  { id: 'camera', name: '相机', ico: '📷' },
+  { id: 'drone', name: '无人机', ico: '🛸' },
+  { id: 'photos', name: '照片册', ico: '🖼️' },
+  { id: 'sleep', name: '睡觉', ico: '😴' },
+] as const;
 
 const props = defineProps<{
   onGo(id: string, name: string): void;

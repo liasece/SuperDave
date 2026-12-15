@@ -16,23 +16,16 @@ import PhotoAlbumPanel from './scripts/ui/PhotoAlbumPanel.vue';
 import PixelSettingsPanel from './scripts/ui/PixelSettingsPanel.vue';
 import ConfirmResetPanel from './scripts/ui/ConfirmResetPanel.vue';
 import DebugNav from './scripts/ui/DebugNav.vue';
+import HarbourGuide from './scripts/ui/HarbourGuide.vue';
 import PausePanel from './scripts/ui/PausePanel.vue';
 import MenuPanel from './scripts/ui/MenuPanel.vue';
 import RestaurantChrome from './scripts/ui/RestaurantChrome.vue';
 import type { MenuConfirmPayload } from './scripts/stores/ui-projection';
-import {
-  closeConfirmFromVue,
-  closeEndingFromVue,
-  closePanelsFromVue,
-  closePixelFromVue,
-  closeTitleFromVue,
-  goDebugNavFromVue,
-  pickPixelFromVue,
-} from './scripts/ui/ui-facade';
-import { invokeModalClose } from './scripts/ui/ui-panels';
+import type { PanelActions } from './scripts/ui/ui-panels';
 
 const props = defineProps<{
   deps: UiIconDeps;
+  panels: PanelActions;
   data: GameData;
   onAdvanceDialog(): void;
   onPlaySfx(name: string): void;
@@ -41,196 +34,133 @@ const props = defineProps<{
   pixelLabel(): string;
   onOpenPixelSettings(event: MouseEvent): void;
   onDebugNav(id: string, name: string): void;
+  onTravel(target: string, id?: string): void;
   paused(): boolean;
   onResume(): void;
   onPauseHub(): void;
   onEndDive(): void;
-  onMenuConfirm?(payload: MenuConfirmPayload): void;
-  onMenuStartService?(payload: MenuConfirmPayload): void;
-  onRestaurantTab?(tabId: string): void;
+  onRecipeSeen(recipeId: string): void;
+  onMenuConfirm(payload: MenuConfirmPayload): void;
+  onMenuStartService(payload: MenuConfirmPayload): void;
+  onCook(index: number): void;
+  onDiningSetting?(value: string): void;
+  onRestaurantTab(tabId: string): void;
 }>();
 
 provide('uiIconDeps', props.deps);
 
-/* 左侧快速跳转调试栏按产品要求保留，正式构建也始终渲染（用户裁定覆盖 #420/#422 的
- * 隐藏规格）；顶栏像素徽标仍只在开发构建出现，避免正式界面出现调试控件。 */
-const showDebug = import.meta.env.DEV;
-
+// 面板的计时器和本地草稿只在面板打开期间存活。
+const debug = new URLSearchParams(location.search).get('debug') === '1';
+const panel = computed(() => uiProjection.panel.id);
 const pauseOpen = computed(() => props.paused());
 const soundOnState = computed(() => props.soundOn());
 const pixelText = computed(() => props.pixelLabel());
 
-function closeModal(): void {
-  closePanelsFromVue();
-}
-function closeCodex(): void {
-  try {
-    props.onPlaySfx('menu');
-  } catch {
-    /* 声音失败不阻断关闭。 */
-  }
-  closePanelsFromVue();
-}
-function closePhoto(): void {
-  try {
-    props.onPlaySfx('menu');
-  } catch {
-    /* 声音失败不阻断关闭。 */
-  }
-  closePanelsFromVue();
-}
-function closeMenu(): void {
-  try {
-    props.onPlaySfx('menu');
-  } catch {
-    /* 声音失败不阻断关闭。 */
-  }
-  closePanelsFromVue();
-}
 function confirmMenu(payload: MenuConfirmPayload): void {
-  try {
-    props.onPlaySfx('menu');
-  } catch {
-    /* 声音失败不阻断确认。 */
-  }
-  props.onMenuConfirm?.(payload);
+  props.onPlaySfx('menu');
+  props.onMenuConfirm(payload);
 }
 function startServiceFromMenu(payload: MenuConfirmPayload): void {
-  try {
-    props.onPlaySfx('coin');
-  } catch {
-    /* 声音失败不阻断开店。 */
-  }
-  props.onMenuStartService?.(payload);
+  props.onPlaySfx('coin');
+  props.onMenuStartService(payload);
 }
 function restaurantTab(tabId: string): void {
-  try {
-    props.onPlaySfx('menu');
-  } catch {
-    /* 声音失败不阻断点格。 */
-  }
-  props.onRestaurantTab?.(tabId);
-}
-function backFromResults(): void {
-  try {
-    props.onPlaySfx('menu');
-  } catch {
-    /* 声音失败不阻断结算。 */
-  }
-  uiProjection.results = null;
-  uiProjection.panel.id = null;
-  uiProjection.panel.S = null;
-  invokeModalClose('back');
-}
-function continueFromNight(): void {
-  try {
-    props.onPlaySfx('coin');
-  } catch {
-    /* 声音失败不阻断结算。 */
-  }
-  uiProjection.night = null;
-  uiProjection.panel.id = null;
-  uiProjection.panel.S = null;
-  invokeModalClose('continue');
-}
-function restartFromEnding(): void {
-  try {
-    props.onPlaySfx('menu');
-  } catch {
-    /* 声音失败不阻断重开。 */
-  }
-  closeEndingFromVue();
-}
-function titleNew(): void {
-  try {
-    props.onPlaySfx('menu');
-  } catch {
-    /* 声音失败不阻断开局。 */
-  }
-  closeTitleFromVue('new');
-}
-function titleContinue(): void {
-  try {
-    props.onPlaySfx('menu');
-  } catch {
-    /* 声音失败不阻断继续。 */
-  }
-  closeTitleFromVue('continue');
-}
-function titleResetRequest(): void {
-  try {
-    props.onPlaySfx('menu');
-  } catch {
-    /* 声音失败不阻断确认。 */
-  }
-  // 与旧版一致：重置先弹确认框，确认后才关闭标题屏并回调 reset。
-  const ui = (window as unknown as { UI?: { confirmReset?: (cb?: () => void) => void } }).UI;
-  if (ui?.confirmReset) {
-    ui.confirmReset(() => closeTitleFromVue('reset'));
-  }
-}
-function confirmResetYes(): void {
-  try {
-    props.onPlaySfx('bad');
-  } catch {
-    /* 声音失败不阻断重置。 */
-  }
-  closeConfirmFromVue(true);
-}
-function confirmResetNo(): void {
-  try {
-    props.onPlaySfx('menu');
-  } catch {
-    /* 声音失败不阻断取消。 */
-  }
-  closeConfirmFromVue(false);
+  props.onPlaySfx('menu');
+  props.onRestaurantTab(tabId);
 }
 function debugGo(id: string, name: string): void {
-  goDebugNavFromVue(
-    id,
-    name,
-    (n) => props.onPlaySfx(n),
-    (target, label) => props.onDebugNav(target, label),
-  );
+  props.panels.closeDebugNav();
+  props.onDebugNav(id, name);
 }
 </script>
 
 <template>
-  <div style="position:absolute;inset:0;pointer-events:none;">
+  <div style="position: absolute; inset: 0; pointer-events: none">
     <DiveHud :deps="props.deps" :on-end-dive="props.onEndDive" />
+    <HarbourGuide
+      v-if="uiProjection.harbour && !pauseOpen && (!panel || panel === 'harbour')"
+      :view="uiProjection.harbour" :data="data" :deps="deps" :on-travel="props.onTravel"
+    />
     <GenericHud :deps="props.deps" />
     <DialogBox :deps="props.deps" :on-advance="props.onAdvanceDialog" />
     <EffectsLayer :deps="props.deps" />
 
-    <button
-      id="sound-toggle"
-      type="button"
-      class="btn btn-ghost"
-      style="position:absolute;top:10px;right:10px;z-index:50;padding:6px 12px;font-size:14px;pointer-events:auto;"
-      @click="props.onToggleSound"
-    >{{ soundOnState ? '🔊 音效' : '🔇 静音' }}</button>
-    <button
-      v-if="showDebug"
-      id="pixel-size-toggle"
-      type="button"
-      class="btn btn-ghost"
-      title="打开像素设置；实时应用于全部场景"
-      style="position:absolute;top:52px;right:10px;z-index:50;padding:6px 12px;font-size:14px;white-space:nowrap;pointer-events:auto;"
-      @click="(ev: MouseEvent) => props.onOpenPixelSettings(ev)"
-    >{{ pixelText }}</button>
+    <div
+      v-if="(!uiProjection.panel.id || uiProjection.panel.id === 'title') && !pauseOpen && !uiProjection.confirmResetOpen"
+      class="game-settings"
+      :class="{ 'below-hud': ['farm', 'kelp', 'landfarm', 'village', 'minigame'].includes(uiProjection.debugNav.current) }"
+    >
+      <button id="pixel-size-toggle" type="button" title="调整画面像素粒度" @click="props.onOpenPixelSettings">{{ pixelText }}</button>
+      <button id="sound-toggle" type="button" :aria-pressed="soundOnState" @click="props.onToggleSound">
+        {{ soundOnState ? '🔊 音效' : '🔇 静音' }}
+      </button>
+    </div>
 
-    <TitleScreen :on-new="titleNew" :on-continue="titleContinue" :on-reset="titleResetRequest" />
-    <ResultsPanel :deps="props.deps" :on-back="backFromResults" :on-close="closeModal" />
-    <NightPanel :on-continue="continueFromNight" />
-    <EndingScreen :on-restart="restartFromEnding" />
-    <CodexPanel :deps="props.deps" :data="props.data" :on-close="closeCodex" />
-    <PhotoAlbumPanel :deps="props.deps" :data="props.data" :on-close="closePhoto" />
-    <PixelSettingsPanel :on-pick="pickPixelFromVue" :on-close="closePixelFromVue" />
-    <ConfirmResetPanel :on-confirm="confirmResetYes" :on-cancel="confirmResetNo" />
-    <MenuPanel :deps="props.deps" :data="props.data" :on-close="closeMenu" :on-confirm="confirmMenu" :on-start-service="startServiceFromMenu" />
-    <RestaurantChrome :deps="props.deps" :data="props.data" :on-tab="restaurantTab" />
+    <TitleScreen
+      v-if="panel === 'title'"
+      :on-new="() => props.panels.title('new')"
+      :on-challenge="() => props.panels.title('challenge')"
+      :on-continue="() => props.panels.title('continue')"
+      :on-reset="() => props.panels.title('reset')"
+    />
+    <ResultsPanel :on-travel="props.onTravel" v-if="panel === 'results'" :deps="props.deps" :on-back="props.panels.proceed" :on-close="props.panels.close" />
+    <NightPanel :on-travel="props.onTravel" v-if="panel === 'night'" :on-continue="props.panels.proceed" />
+    <EndingScreen v-if="panel === 'ending'" :on-restart="props.panels.proceed" />
+    <CodexPanel v-if="panel === 'codex'" :deps="props.deps" :data="props.data" :on-close="props.panels.close" />
+    <PhotoAlbumPanel v-if="panel === 'photoAlbum'" :deps="props.deps" :data="props.data" :on-close="props.panels.close" />
+    <PixelSettingsPanel v-if="panel === 'pixel'" :on-pick="props.panels.pickPixel" :on-close="props.panels.closePixel" />
+    <ConfirmResetPanel
+      v-if="uiProjection.confirmResetOpen"
+      :on-confirm="() => props.panels.confirm(true)"
+      :on-cancel="() => props.panels.confirm(false)"
+    />
+    <MenuPanel
+      v-if="panel === 'menu'"
+      :deps="props.deps"
+      :data="props.data"
+      :on-close="props.panels.close"
+      :on-recipe-seen="props.onRecipeSeen"
+      :on-confirm="confirmMenu"
+      :on-start-service="startServiceFromMenu"
+    />
+    <RestaurantChrome
+      :on-travel="props.onTravel"
+      :deps="props.deps"
+      :data="props.data"
+      :on-tab="restaurantTab"
+      :on-setting="props.onDiningSetting"
+      :on-cook="props.onCook"
+      :on-close="props.panels.close"
+    />
 
     <PausePanel :open="pauseOpen" :on-resume="props.onResume" :on-hub="props.onPauseHub" />
-    <DebugNav :on-go="debugGo" />
+    <DebugNav v-if="debug" :on-go="debugGo" />
   </div>
 </template>
+
+<style scoped>
+.game-settings {
+  position: absolute;
+  top: 14px;
+  right: 16px;
+  display: flex;
+  gap: 4px;
+  z-index: 95;
+  pointer-events: auto;
+}
+.below-hud {
+  top: 82px;
+}
+.game-settings button {
+  background: #07263ae8;
+  color: #e4f8ff;
+  padding: 8px 11px;
+  border: 1px solid #98e1eb66;
+  border-radius: 6px;
+  cursor: pointer;
+  font: 600 14px system-ui;
+}
+.game-settings button:hover {
+  background: #17556c;
+}
+</style>

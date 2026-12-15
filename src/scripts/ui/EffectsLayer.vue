@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue';
 import { uiProjection, type RewardFlyItem } from '../stores/ui-projection';
-import { diveHudExt } from './ui-facade';
 import UiIcon from './UiIcon.vue';
 import type { UiIconDeps } from './ui-icon';
 
@@ -28,8 +27,8 @@ const flies = computed(() => uiProjection.rewardFlies);
 /* WARNING 横幅投影（#46/#203/#204/#205）：文案可复用换字，缺氧由 facade 填「氧气不足！」，
  * 其它系统（背包满、无信号）后续只需改 diveHud.warningText 并把 warningShow 打开。
  * 纯视觉组件：不写任何时间暂停或游戏时钟断言，图 02 里鲨鱼仍在游动就是这个约束。 */
-const warningShow = computed(() => diveHudExt().warningShow && uiProjection.diveHud.visible && !uiProjection.results);
-const warningText = computed(() => diveHudExt().warningText || '氧气不足！');
+const warningShow = computed(() => uiProjection.diveHud.warningShow && uiProjection.diveHud.visible && !uiProjection.results);
+const warningText = computed(() => uiProjection.diveHud.warningText || '氧气不足！');
 /* 紧急度分级（#212）：警告横幅 > 捕获卡 > 切区横幅 > 普通 toast。
  * 捕获卡与 zone 横幅互斥（#211/#395）：卡面在场时压住 zone 横幅等卡面退场，
  * 不新增队列，退场后 zone 由 facade 的 4.35 秒计时自然收口(already shown 剩余时间)。 */
@@ -207,7 +206,7 @@ watch(flies, async (list) => {
   </div>
 
   <div
-    v-for="(star, i) in landedStars"
+    v-for="star in landedStars"
     :key="`${star.flyId}-${star.delay}`"
     class="reward-star"
     :style="{ left: `${star.left}px`, top: `${star.top}px`, animationDelay: `${star.delay}ms` }"
