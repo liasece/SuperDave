@@ -1,3 +1,4 @@
+import { randomSequence } from '../support/random.ts';
 /**
  * WebAudio 合成音效 — 由旧 src/js/sfx.js 迁入，合成参数逐字对齐。
  *
@@ -40,6 +41,7 @@ export interface SfxApi {
 }
 
 export function createSfx(): SfxApi {
+  const noise = randomSequence(14);
   const api: SfxApi = {
     ctx: null,
     enabled: false,
@@ -56,7 +58,9 @@ export function createSfx(): SfxApi {
       try {
         const p = api.ctx.resume();
         if (p && typeof (p as Promise<void>).catch === 'function') (p as Promise<void>).catch(() => undefined);
-      } catch { /* 恢复失败不影响后续 _ensure 再试 */ }
+      } catch {
+        /* 恢复失败不影响后续 _ensure 再试 */
+      }
     },
 
     _ensure(): AudioContext | null {
@@ -96,7 +100,7 @@ export function createSfx(): SfxApi {
       const len = Math.floor(ctx.sampleRate * dur);
       const buf = ctx.createBuffer(1, len, ctx.sampleRate);
       const d = buf.getChannelData(0);
-      for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
+      for (let i = 0; i < len; i++) d[i] = (noise() * 2 - 1) * (1 - i / len);
       const src = ctx.createBufferSource();
       src.buffer = buf;
       const f = ctx.createBiquadFilter();

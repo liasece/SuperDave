@@ -1,16 +1,11 @@
-/**
- * 场景端口 — 逻辑层与 UI / 资产层之间的冻结接口面（R3）。
- *
- * 为什么需要端口文件：如果六个场景直接引用 window.UI、window.Game 等
- * 全局，调用关系就只能靠运行观察发现，新旧链路迁移时也无从静态核对。
- * 因此这里把场景真正用到的能力面显式声明为接口，由组合根把实现注入
- * 每个场景的工厂；场景只依赖端口与 DATA / Actors 管道，不 import Vue，
- * 不读裸全局标识符。compat 全局（A1–A14）由组合根统一从同一批实现
- * 挂出，保证页面内求值与测试脚本看到的对象和场景实际调用的对象一致。
- */
 import type { GameState, GameData } from './types';
-import type { SaveApi } from '../data/save';
-import type { SfxApi } from '../data/sfx';
+// 画面直接读取当前帧，不复制对象。嵌套数组、集合和存档都只读，随机数等函数由逻辑独占。
+export type SceneView<T> =
+  T extends ReadonlySet<infer V> ? ReadonlySet<SceneView<V>> :
+  T extends ReadonlyMap<infer K, infer V> ? ReadonlyMap<K, SceneView<V>> :
+  T extends readonly (infer E)[] ? readonly SceneView<E>[] :
+  T extends object ? { readonly [K in keyof T as NonNullable<T[K]> extends (...args: never[]) => unknown ? never : K]: SceneView<T[K]> } :
+  T;
 
 /** 统一绘制管道口（旧 actors.js 的 window.Actors 面）。 */
 export interface DrawOpts {
@@ -25,6 +20,8 @@ export interface DrawOpts {
   transKey?: string;
   /** 本模型上选哪一段动画（walk/stand…）：只在所选状态模型内生效，绝不跨模型。未声明时用该模型首段。 */
   anim?: string;
+  /** 角色状态名（diving/daily/gear/chef…）：多状态人物据此选状态模型，与 pose 组合查 character-config 唯一表。 */
+  state?: string;
   flip?: boolean;
   rot?: number;
   /**
@@ -42,8 +39,12 @@ export interface DrawOpts {
 }
 
 export interface ActorsApi {
+  /** compat 派生视图（由 character-config 同表派生）：场景代码不得直读取型，只走 drawCharacter/characterFrame。 */
   KEYS: Record<string, Record<string, string>>;
+  /** 通用模型帧通道（鱼/场景件/图标用）；角色取帧走 characterFrame，不得直写 chars: 键。 */
   frame(key: string, w: number, h: number, tSec?: number, anim?: string): HTMLCanvasElement | null;
+  /** 角色取帧唯一口：人物+姿态(+状态) 查唯一配置表得 (model, anim)。 */
+  characterFrame(charId: string, pose: string | null, w: number, h: number, tSec?: number, state?: string): HTMLCanvasElement | null;
   draw(ctx: CanvasRenderingContext2D, key: string, o?: DrawOpts): boolean;
   drawCharacter(ctx: CanvasRenderingContext2D, charId: string, pose: string | null, o?: DrawOpts): boolean;
   drawIcon(ctx: CanvasRenderingContext2D, key: string, x: number, y: number, size: number, tSec?: number, flip?: boolean): boolean;
@@ -55,6 +56,7 @@ export interface ActorsApi {
 /** 界面反馈口：场景只发 toast / 横幅 / 奖励飞入 / 完局反馈，不碰界面 DOM 结构。 */
 export interface UiFeedbackPort {
   toast(text: string, type?: string): void;
+  dialog?(lines: Array<{ name?: string; text?: string }>): void;
   zoneBanner?(name: string, sub?: string): void;
   rewardFly?(opts?: unknown): void;
   feedbackBurst?(win: boolean, text?: string): void;
@@ -82,14 +84,17 @@ export interface ModelFramePort {
   ): boolean;
 }
 
-/** 每个场景工厂统一接收的依赖包（组合根注入；场景不得自行读 window 全局补齐）。 */
-export interface SceneDeps {
+// 存档与音效只暴露玩法需要的操作。读档、重置和设备开关由运行端持有。
+export interface GamePorts {
   data: GameData;
-  save: SaveApi;
-  sfx: SfxApi;
-  actors: ActorsApi;
-  ui: UiFeedbackPort & { captureCard?: UiFeedbackPort['captureCard'] };
-  model: ModelFramePort;
-  /** 当前存档引用（主控持有；场景 start 时以显式参数为准，此处仅供无参查询）。 */
+  save: { save(state: GameState): void };
+  sfx: { play(name: string): void };
+  ui: UiFeedbackPort;
   getState(): GameState | null;
+}
+
+export interface DrawingPorts {
+  data: GameData;
+  actors: ActorsApi;
+  model: ModelFramePort;
 }

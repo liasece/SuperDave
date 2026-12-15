@@ -1,11 +1,4 @@
-/**
- * 契约类型 — 存档形状 S 与各数据表类型（R1 冻结）。
- *
- * 字段与旧 src/js/save.js 的 defaultState()、src/js/data.js 的表逐条对齐；
- * 兼容注册表 A1–A16 的失败面（direct S mutation、JSON 往返、autostart/种子习惯）
- * 见 docs/vue-ts-refactor-design-2026-12-11.html 的 R1 节。
- * 本文件只描述形状，不持有状态、不碰 DOM、不依赖 Vue。
- */
+// 数据表和存档属于跨功能契约。单次游玩的状态及输入输出由各功能自行声明。
 
 /** 存档版本：写死在状态里供 migrate 判断。改 S 结构时递增并补迁移。 */
 export type SaveVersion = 2;
@@ -17,6 +10,7 @@ export type ZoneId = 'shallow' | 'mid' | 'deep';
 export type FishBehavior = 'swim' | 'hover' | 'dash';
 
 export interface FishDef {
+  icon?: string;
   name: string;
   zone: ZoneId | string;
   price: number;
@@ -55,7 +49,8 @@ export interface RecipeDef {
 }
 
 export interface CustomerDef {
-  img: string;
+  /** 人物 id（模型键查 character-config 唯一表，不在此存 chars: 键）。 */
+  char: string;
   name: string;
   patience: number;
   tipMult: number;
@@ -132,7 +127,8 @@ export interface FarmPondDef {
 export interface VillagerDef {
   id: string;
   name: string;
-  icon: string;
+  /** 人物 id（与 id 同值时可省；头像模型查 character-config 唯一表）。 */
+  char: string;
   role: string;
   desc: string;
 }
@@ -161,7 +157,7 @@ export interface MinigameDef {
   name: string;
   icon: string;
   desc: string;
-  control: 'jump' | 'feed' | 'shoot' | 'tap' | 'dodge' | 'flip' | 'mash' | string;
+  control: 'jump' | 'feed' | 'shoot' | 'tap' | 'dodge' | 'flip' | 'mash';
   gamble?: { stake: number; currency: string; payoutMult: number; dailyWinLimit: number; dailyCoinLimit: number };
   requiresSeahorseRegistration?: boolean;
 }
@@ -205,7 +201,7 @@ export interface GameData {
   upgrades: Record<string, UpgradeLineDef>;
   dialogs: Record<string, DialogLine[]>;
   texts: Record<string, string>;
-  weightedPick<T>(list: T[], weightFn: (item: T) => number): T;
+  weightedPick<T>(list: T[], weightFn: (item: T) => number, random?: () => number): T;
   weapons: Record<string, WeaponDef>;
   weaponResearch: WeaponResearchDef[];
   amuletSlots: number;
@@ -232,11 +228,14 @@ export interface CodexEntry {
 export interface PondState {
   unlocked: boolean;
   level: number;
-  fish: Record<string, { eggs: number; adults: number }>;
+  // 旧档只有数量。新增的两组星级分别与成鱼、待孵鱼卵一一对应。
+  fish: Record<string, { eggs: number; adults: number; stars?: number[]; eggStars?: number[] }>;
 }
 
 export interface PlotState {
-  crop: string;
+  crop: string | null;
+  kind?: 'paddy' | 'hydro' | 'dry' | 'gravel';
+  nutrient?: number;
   plantedDay: number;
   stage: number;
 }
@@ -260,7 +259,38 @@ export interface PhotoEntry {
  * cards 字段（图鉴卡册领取登记 S.cards.claimed）不在 defaultState 里，
  * 由图鉴卡册逻辑首次领取检查时动态创建，故在此声明为可选。
  */
+export interface HarbourView {
+  day: number;
+  phase: Phase;
+  debt: number;
+  cash: number;
+  limit: number;
+  onboard: number;
+  canDive: boolean;
+  meals: string[];
+  targets: { text: string; done: boolean }[];
+  boss: string;
+  log: number[] | null;
+  projects: string[];
+  coins: number;
+  stock: { id: string; count: number; name: string; price: number }[];
+}
+
+export interface Voyage {
+  // 每一项记录该航次取得的三枚印章。数组长度就是已完成航次数。
+  log: number[];
+  projects: string[];
+  stops: number;
+  landed: Record<string, number>;
+  portraits: string[];
+  serviceBest: number;
+}
+
 export interface GameState {
+  voyage?: Voyage;
+  bossAttemptDay?: number;
+  dayDives?: number;
+  restaurant?: import('./restaurant').RestaurantSlice;
   version: SaveVersion;
   day: number;
   phase: Phase;
@@ -275,7 +305,7 @@ export interface GameState {
   amulets: { owned: string[]; equipped: string[] };
   materials: Record<string, number>;
   fishEggs: Record<string, number>;
-  farm: { ponds: PondState[]; plots: Array<PlotState | null> };
+  farm: { ponds: PondState[]; plots: Array<PlotState | null>; lastAdvanceDay?: number };
   village: { trust: number; unlocked: boolean };
   story: { chapter: number; completedChapters: number[] };
   quests: { active: Record<string, { prog?: Record<string, number>; [k: string]: unknown }>; done: Record<string, unknown> };
@@ -304,8 +334,8 @@ export interface GameState {
   [key: string]: unknown;
 }
 
-/** 潜水 HUD 快照（Diving.hudData 的字段面，R1 冻结，逐字段见 diving.js 的 getter）。 */
-export interface DiveHudData {
+/** 主循环只投影当前界面需要的字段。 */
+export interface DiveHudView {
   oxygen: number;
   oxygenMax: number;
   hp: number;
@@ -322,21 +352,25 @@ export interface DiveHudData {
   elapsed: number;
   zone: string;
   tool: string | null;
-  photos: number;
-  photoEntries: PhotoEntry[];
-  photoShots: number;
-  demoPhotos: Record<string, unknown>;
-  demoPhotoSpots: DemoPhotoSpotDef[];
-  photoSpotId: string | null;
-  photoFishId: string | null;
-  bossPhase: number | null;
-  bossPhases: number | null;
   /** 截图式 HUD 扩展（可选，老存档/测试桩可不提供）。 */
   weaponKind?: string;
   weaponLevel?: number;
   isBoss?: boolean;
   bossName?: string;
   depthFloat?: number;
+}
+
+/** 调试与验收使用完整快照。相册字段是数量，实际照片保存在存档里。 */
+export interface DiveHudData extends DiveHudView {
+  photos: number;
+  photoEntries: number;
+  photoShots: number;
+  demoPhotos: number;
+  demoPhotoSpots: number;
+  photoSpotId: string | null;
+  photoFishId: string | null;
+  bossPhase: number | null;
+  bossPhases: number | null;
 }
 
 /** 游戏状态机节点（main.js 的 state 枚举）。 */
@@ -356,6 +390,7 @@ export type GameStateId =
 
 /** 潜水结算结果（Diving.result）。 */
 export interface DiveResult {
+  survey?: { stops: number; portraits: string[] };
   caught: Array<{ id: string; name: string; price: number; count: number; stars: number }>;
   total: number;
   cash: number;
@@ -363,12 +398,15 @@ export interface DiveResult {
   hpLeft: number;
   dead: boolean;
   bossKilled: boolean;
+  bossId: string | null;
   mats: Record<string, number>;
   time: number;
 }
 
 /** 夜晚结算结果（Restaurant.nightResult）。 */
 export interface NightResult {
+  icebox: GameState['icebox'];
+  reviews: number;
   revenue: number;
   tips: number;
   dishes: number;
@@ -377,6 +415,7 @@ export interface NightResult {
   badReviews?: number;
   expectMiss?: number;
   teaServed?: number;
+  signature?: number;
   tableCleaned?: number;
   tableTimeout?: number;
   reputation?: number;
