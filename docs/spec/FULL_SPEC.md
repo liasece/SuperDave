@@ -11,23 +11,23 @@
 
 - 纯静态、无网络请求；先运行一次 `npm run build` 生成 `dist/dave-demo.html`，再以 `file://` 双击打开单文件版即可游玩（直接打开仓库根 `index.html` 看到的是 Vite 入口模板，没有注入美术，打不开可玩的游戏）。
 - 美术全部走 3D 模型运行时渲染（`tools/render3d/model/` 模型源经 Vite 打进单文件，运行时按相位取帧）；取不到帧时画占位。
-- 每个新系统是独立 TypeScript 工厂模块，由组合根 `create-runtime.ts` 创建并注入 `SceneDeps`，逻辑层不 import Vue；`window.<Name>` 全局只由组合根统一登记（兼容 A1–A14）。
+- 每个玩法由独立的 TypeScript 工厂创建。`game.ts` 只接收所需玩法能力，`scene.ts` 再把绘制入口与玩法组合。浏览器兼容名只由 `runtime/create-runtime.ts` 挂出。
 - 所有新 DOM 界面是 Vue 组件（`src/scripts/ui/`），只读 `ui-projection` 投影，不持有玩法状态。
 - 任何资源/字段缺失都不抛错：画占位、`UI.toast` 提示、静默跳过。
 
 ## 1. 模块与组合顺序（工厂注入，不再有脚本加载顺序契约）
 
 ```
-src/main.ts → createRuntime()（唯一组合根）
-  → data/game-data.ts · data/save.ts · data/sfx.ts
-  → render3d/model3d.ts · render3d/actors.ts
-  → scenes/{diving,restaurant,farm,village,minigames,hubscene}.ts（六个工厂，消费 SceneDeps）
-  → ui/ui-facade.ts（UI/UI2 兼容门面）+ stores/ui-projection.ts（唯一响应式投影）
-  → App.vue（Vue 覆盖层）· runtime/create-runtime.ts（状态机/主循环/兼容全局登记）
+src/main.ts → runtime/create-runtime.ts
+  → data/game-data.ts · platform/save.ts · platform/sfx.ts
+  → runtime/display.ts → render3d/
+  → ui/ui-facade.ts · stores/ui-projection.ts · App.vue
+  → runtime/scenes.ts → features/<功能>/scene.ts → game.ts + view/renderer.ts
+  → runtime/scene-host.ts · runtime/game-flow.ts · progression/
 ```
 （单文件版由 Vite 生成 `dist/dave-demo.html`；`window.Game/UI/UI2/...` 兼容名仍由组合根登记，测试按兼容名断言。）
 
-## 2. 存档 S v2（save.ts defaultState，version 升到 2；v1 由 create-runtime migrate 迁移，不丢档）
+## 2. 存档 S v2（save.ts defaultState，version 升到 2；v1 由 data/migrate.ts 迁移，不丢档）
 
 ```js
 {
@@ -50,9 +50,9 @@ src/main.ts → createRuntime()（唯一组合根）
 }
 ```
 
-迁移：main.js `migrate(oldS)` 把 v1 映射到 v2（新增字段给默认值，不丢档）。
+迁移：`data/migrate.ts` 的 `migrate` 把 v1 映射到 v2（新增字段给默认值，不丢档）。
 
-任务奖励 `unlock` 字段的语义（village.js 的 `markUnlock` 按此落点，勿在别处另发明）：
+任务奖励 `unlock` 字段的语义（`features/village/logic/quests.ts` 的 `markUnlock` 按此落点，勿在别处另发明）：
 `'village'` 点亮 `S.village.unlocked`；`'minigame'`/`'arcade'` 打开游戏厅（`S.miniGames.unlocked.arcade`）；
 `'drone'` 不写独立字段，由 `quests.done` 派生（`DATA.tools.drone.unlock = 'q2'`）；
 未知解锁键只回传名字、不写存档区。
@@ -63,12 +63,9 @@ src/main.ts → createRuntime()（唯一组合根）
 买下一级取 `prices[cur]`（cur 为当前等级对应的数组下标），已购等级不重复计价、不退款。
 若某条升级线只有展示没有效果，应在 §4 现状注记里标明，不要默默留空；`sub` 已按 D5 删除，`carry` 已接回购买行（演示版 5 级、每级 +15kg），派生载重按上限夹紧。
 
-## 3. 通用模块接口（每个玩法模块遵守）
+## 3. 通用模块接口
 
-```js
-window.X = { start(opts), update(dt), render(ctx), onKey(e), onClick(x,y),
-              finished, result, stop(), hudData }
-```
+玩法工厂返回独立的 `api`，提供 `start`、`update`、`onKey`、`onClick`、`stop` 与 `finished`。场景工厂添加 `render(ctx)`。餐厅通过 `nightResult` 返回结算，其他玩法通过各自的 `result` 返回离场信息。具体签名请读各功能的 `contracts.ts`。浏览器调试名仍然引用实际运行的场景实例。
 
 ## 4. 新系统清单（全部实现 + 可走通路径触达）
 
@@ -79,7 +76,7 @@ window.X = { start(opts), update(dt), render(ctx), onKey(e), onClick(x,y),
 | 鲛人村 + 任务 | Village | 据点鲛人村渡口 |
 | 7+ 迷你游戏 | Minigames | 据点游戏厅面板 |
 | 武器研发/护符/材料/载重 | Diving + HubScene | 据点工坊、护符摊与材料行面板 |
-| 快速跳转 | UI2 + main | 左侧常驻调试栏（见 §6） |
+| 快速跳转 | UI2 + runtime/game-flow.ts | 左侧常驻调试栏（见 §6） |
 
 现状注记（2026-12-10 D5 已拍板并落地）：
 相机、无人机、照片册三个入口已在 `jumpTo()` 接通：相机/无人机直接开潜水并启用对应工具，照片册打开相册面板。
@@ -88,13 +85,7 @@ window.X = { start(opts), update(dt), render(ctx), onKey(e), onClick(x,y),
 
 餐厅注记（2026-12-10）：做菜两段全失误时必须释放顾客的预定标记并标记红脸，否则顾客会被永久跳过；耐心耗尽愤怒离店按一次差评计数，星级低于期望只记数不改报酬。夜晚结算透传 `badReviews / expectMiss / reputation / tableCleaned / tableTimeout`。等待阶段新增点击气泡倒茶切片（演示校准）：入座时倒茶窗口为耐心 ×0.6，判定占用时暂停计时，点击成功只计 `teaServed` 不改金钱，超时走既有愤怒路径。正常吃完离店后座位进入清桌计时（演示校准 12 秒），判定占用暂停计时，点击脏盘只计 `tableCleaned` 并释放座位，超时只扣一次差评并自动收盘释放座位；跑动上菜、员工四属性、分店、芥末连锁仍未实现，不得宣称复刻原作完整服务。
 
-据点场景化注记（2026-12-10）：`hub` 已改为可走 Canvas 场景 `HubScene`（`src/scripts/scenes/hubscene.ts` 工厂），
-旧 `UI2.showHub` 卡片列表不再作为 `hub` 入口（`drawHubScene` 矩形剪影保留为模块缺失时的回退绘制）。
-商店、武器工坊、护符摊、材料行、图鉴书屋、任务板、相机馆、游戏厅七台机柜都在据点建筑里以场景内 canvas 面板操作，
-出海码头只负责直接进入潜水，动作经 `dispatchHubActions` 以旧结算口径落地
-（购买、研发、强化、护符装备、材料出售、任务接受与领取、图鉴卡册发奖）。
-图鉴完整浏览与照片册仍是 DOM 只读层（由书屋与相机馆面板的动作打开）。
-调试跳转与 `?autostart=` 面板目标经 `goHubSpot` 传送到对应建筑并开面板。
+据点由 `features/hub/scene.ts` 创建。商店、工坊、护符、材料、图鉴、任务、相机和小游戏都从建筑面板进入。面板选择时立即完成交易，`runtime/game-flow.ts` 只协调跨功能操作和离场去向。未拥有的护符缺少定价，面板仅展示说明，已拥有的护符可以装备和卸下。调试跳转与 `?autostart=` 通过 `goHubSpot` 打开对应建筑。
 
 ## 5. 像素坐标系规则（v6：1 单位 = 1 像素格 = 1 厘米）
 

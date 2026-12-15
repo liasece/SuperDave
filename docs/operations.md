@@ -2,47 +2,34 @@
 
 ## 运行方式
 
-无后端、无网络请求。先运行 `npm run build` 生成产物，再用下面两种方式打开：
+运行 `npm run build` 后，双击 `dist/dave-demo.html` 即可游玩。游戏在这个文件中内嵌了样式、脚本和程序化三维模型，无需后端服务或网络连接。
 
-1. 直接双击 `dist/dave-demo.html`（file:// 协议，全部资源已是 data URI，可用）。
-2. 静态服务器：先运行 `npm run build`，再在仓库根执行
-   `python3 -m http.server 8080 --directory dist`，然后访问 `http://127.0.0.1:8080/`。
-   （直接对仓库根起服务再打开 `index.html` 看到的只是 Vite 入口模板，没有注入美术，打不开可玩的游戏。）
-
-**分发给他人**：`npm run build` 生成 `dist/dave-demo.html`
-（单文件，内嵌全部 CSS/JS/SVG 美术与程序化模型），双击即玩。
+如果需要通过本地服务器测试，可以运行 `make serve`，然后访问 [本地游戏](http://127.0.0.1:8000/dave-demo.html)。开发时用 `npm run dev` 打开源码入口。
 
 ## 资源再生成
 
-美术源文件在 `src/assets/`（chars/fish/scene/ui 四组 SVG）。改动后必须重新打包：
-
-```bash
-npm run build                  # 重新编译 dist/dave-demo.html
-```
-
-美术只走模型帧：模型规格表是生成物 `src/model-specs.json`，不要手改；手改会在下次运行 `node scripts/gen-model-specs.ts` 时被覆盖。
+建模源位于 tools/render3d/model/。改动后运行 make pipeline。导出器使用本地浏览器打开打包后的渲染页，随后脚本更新规格、预览清单和离线版。只修改玩法时运行 npm run build 即可。开发预览使用 make preview-serve，Three.js 来自已安装的本地依赖。
 
 ## 验收
 
 ```bash
-make test                  # 快档验收（默认）：构建 + 7 套件并发
-make test-full             # 全量验收（发版前）：再加完整流程与结局迁移
+make test                  # 快档验收（默认）：构建 + 13 套件并发
+make test-full             # 全量验收（发版前）：再加航季模拟、模型预览、完整流程与结局迁移
+make playthrough           # 在隔离的浏览器中跑完整航季，覆盖中途读档和建设
 make shots                 # 纯截图留证：17 个画面 → tools/shots/
-make check                 # 美术结构校验（84 个 SVG，只查结构不渲染）
+make check                 # 模块依赖检查与 TypeScript、Vue 类型检查
 ```
 
 全部 CDP 套件都使用 Playwright 的 chromium headless shell，
 路径由 `tools/shell.ts` 自动发现（环境变量 `DAVE_SHELL` 可覆盖，
 安装方法见 README「验收」一节）。CDP 测试用
 `--remote-debugging-port` + `--user-data-dir=/tmp/dave-cdp-*`，
-每个套件用自己唯一的调试端口与 /tmp PROFILE，结束时自动杀进程并清理。想让某次验收顺带留截图时加环境变量 `DAVE_SHOTS=1`（默认关闭，避免留下几十张难分辨的图片）。
+Chromium 启动时由系统分配调试端口。每次运行创建独立的临时用户目录，结束时关闭进程并清理。想让某次验收顺带留截图时加环境变量 `DAVE_SHOTS=1`（默认关闭，避免留下几十张难分辨的图片）。
 验收口径以 README.md 的「验收」一节为单一来源，这里只保留运维侧需要知道的运行前提。
 
 ## 存档
 
-localStorage key `dave_demo_save_v2`（v1 的 `dave_demo_save_v1` 旧档由 create-runtime 的
-migrate() 读入后升级，不丢档）。清空浏览器站点数据即删档；
-游戏内标题屏也有「重置存档」按钮。
+浏览器把进度保存在 `dave_demo_save_v2`。如果只有 `dave_demo_save_v1`，玩家点击「继续游戏」时，运行端调用 `data/migrate.ts` 迁移旧档。像素粒度优先读取 `dave_demo_pixel_size`，缺失时沿用进度中的显示设置。标题屏的「重置存档」会清除以上三个键。
 
 ## 常见问题排查
 
@@ -50,8 +37,8 @@ migrate() 读入后升级，不丢档）。清空浏览器站点数据即删档�
 | --- | --- |
 | 打开后黑屏/无标题 | 浏览器控制台报错；多为构建产物过期，先重新运行 `npm run build` |
 | 画面全是色块占位 | 先查 `src/model-specs.json` 是否已由 `node scripts/gen-model-specs.ts` 生成、模型规格是否齐全；再查是否重新打包 |
-| 没声音 | 声音默认关闭：存档没设置过时静音，只有存档明确存过开启才出声；想听声音就点右上角的声音开关主动打开。浏览器自动播放策略下第一次点击/按键后 AudioContext 才恢复 |
-| 存档损坏 | Save.load 版本不符会自动丢弃重开，属预期行为 |
+| 没声音 | 每次启动默认静音。请点击右上角的声音开关，浏览器在用户交互后才允许播放声音。 |
+| 存档损坏 | 先备份站点中的两个进度键。检查当前键能否解析为对象，是否包含有效的天数和升级数据。当前键存在但无法解析时，游戏不会自动改读旧档。 |
 | 帧率低 | Canvas 每帧全量重绘 + 背景平铺，1280x720 下正常应满帧；核显设备可关抗锯齿 |
 
 ## 历史
