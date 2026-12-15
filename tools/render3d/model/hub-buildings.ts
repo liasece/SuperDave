@@ -1,3 +1,4 @@
+import { crestAt } from './tiles.ts';
 /**
  * hub-buildings.ts — 据点功能建筑组件：入口大牌、九栋功能建筑（装备商店、武器工坊、护符摊、
  * 材料行、图鉴书屋、任务板、出海码头、相机馆、养鱼场入口、游戏厅、寿司店、睡觉牌、村庄入口）
@@ -18,10 +19,11 @@
  *   宽占建筑宽 42%（与村庄居民建筑同一口径），文字由场景层按相对位置用 Canvas
  *   叠加，几何侧不预留别的口径。入口大牌横牌中心约高度 68%，渡口牌横牌中心约
  *   高度 62%。所有建筑宽 1.88、高约 1.95（码头小屋矮一截），拼村时按包围盒
- *   宽高比摆放即可，横牌位置已由本文件写进 HUB_SIGN_ANCHOR 供规格透传。
+ *   宽高比摆放即可，横牌位置已由本文件写进 hubSignAnchor 供规格透传。
  */
 import * as THREE from 'three';
 import { mat, mesh, blob, stone, fin, finFan, taperedTube, latheMesh, limbSegment } from './base.ts';
+import { CRAFT, craftBox, stripBox, stoneFooting, hipRoof, windowUnit, doorUnit, signBoard, hangingPlanter } from './craft.ts';
 
 /* ---------- 构件小工具（都直接挂 parent，坐标为 parent 本地系） ---------- */
 function addBox(parent: THREE.Group, w: number, h: number, d: number, material: THREE.Material, x: number, y: number, z: number, rz = 0) {
@@ -37,80 +39,14 @@ function addCyl(parent: THREE.Group, rTop: number, rBottom: number, h: number, m
   return m;
 }
 
-/** 屋顶收分层：四棱台（变径圆柱旋转成方台再按深宽比压扁），与村庄建筑共用同一条
- * 轮廓线语言——整栋向顶收分，不把方盒子平堆到顶。 */
-function roofTier(parent: THREE.Group, wBottom: number, dBottom: number, wTop: number, h: number, material: THREE.Material, x: number, y: number, z: number) {
-  const geo = new THREE.CylinderGeometry(wTop / Math.SQRT2, wBottom / Math.SQRT2, h, 4, 1);
-  geo.rotateY(Math.PI / 4);
-  const m = mesh(geo, material, x, y, z);
-  m.scale.z = dBottom / wBottom;
-  parent.add(m);
-  return m;
-}
-
-/** 拱形门板/门框轮廓（与村庄建筑同实现）：拱顶两段四分之一弧近似，挤出成厚。 */
-function archMesh(w: number, h: number, depth: number, material: THREE.Material) {
-  const s = new THREE.Shape();
-  const r = w / 2;
-  const springY = h - r;
-  s.moveTo(-r, 0);
-  s.lineTo(-r, springY);
-  s.absarc(0, springY, r, Math.PI, 0, true);
-  s.lineTo(r, 0);
-  s.closePath();
-  return mesh(
-    new THREE.ExtrudeGeometry(s, { depth, bevelEnabled: true, bevelSize: 0.012, bevelThickness: 0.01, bevelSegments: 1, curveSegments: 18 }),
-    material,
-  );
-}
-
-/** 方窗组件：深色窗框 + 发光窗面 + 十字棂 + 窗台，组原点在窗心、正面朝 +Z。
- *  发光面用 emissive 而非纯色块，是因为水下场景光照偏暗，纯色窗会读成窟窿。 */
+/** 方窗：统一交给 craft.windowUnit，窗套、窗台、窗棂、花箱只有一份实现。 */
 function rectWindow(parent: THREE.Group, x: number, y: number, z: number, w: number, h: number, frameMat: THREE.Material, glowColor = 0xffb257, intensity = 1.6, bars: 'cross' | 'vbars' | 'none' = 'cross') {
-  const g = new THREE.Group();
-  g.position.set(x, y, z);
-  parent.add(g);
-  addBox(g, w + 0.12, h + 0.12, 0.07, frameMat, 0, 0, 0);
-  addBox(g, w, h, 0.04, mat(0xffe2b0, 0.3, { emissive: glowColor, emissiveIntensity: intensity }), 0, 0, 0.025);
-  if (bars === 'cross') {
-    addBox(g, 0.035, h, 0.02, frameMat, 0, 0, 0.055);
-    addBox(g, w, 0.035, 0.02, frameMat, 0, 0, 0.055);
-  } else if (bars === 'vbars') {
-    const n = Math.max(2, Math.round(w / 0.18));
-    for (let i = 0; i <= n; i++) {
-      addBox(g, 0.03, h, 0.02, frameMat, -w / 2 + (i * w) / n, 0, 0.055);
-    }
-  }
-  addBox(g, w + 0.18, 0.05, 0.1, frameMat, 0, -(h / 2 + 0.09), 0.02); // 窗台
-  return g;
+  return windowUnit(parent, { x, y, z, w, h, frame: frameMat, glowColor, intensity, bars });
 }
 
-/** 空白招牌 plank：浅木板面 + 深色边框条贴在正面边缘，组原点在 plank 中心。
- *  文字不进几何，因为场景层要按建筑换字（Canvas 每帧可写），几何只留拍位。 */
+/** 空白招牌：几何外沿严格等于 w×h，外部叠字规格按这个尺寸换算，板面不得外扩。 */
 function namePlank(w: number, h: number, faceMat: THREE.Material, frameMat: THREE.Material, nails = false, seams = false) {
-  const g = new THREE.Group();
-  addBox(g, w, h, 0.05, faceMat, 0, 0, 0);
-  const d = 0.032;
-  addBox(g, w, 0.035, 0.018, frameMat, 0, h / 2 - 0.018, d);
-  addBox(g, w, 0.035, 0.018, frameMat, 0, -(h / 2 - 0.018), d);
-  addBox(g, 0.035, h, 0.018, frameMat, -(w / 2 - 0.018), 0, d);
-  addBox(g, 0.035, h, 0.018, frameMat, w / 2 - 0.018, 0, d);
-  if (seams) {
-    for (const fy of [-1 / 6, 1 / 6]) {
-      addBox(g, w - 0.08, 0.012, 0.01, frameMat, 0, h * fy, 0.028);
-    }
-  }
-  if (nails) {
-    const nailM = mat(0x3a3f46, 0.4);
-    for (const sx of [-1, 1]) {
-      for (const sy of [-1, 1]) {
-        const nail = mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.02, 10), nailM, sx * (w / 2 - 0.065), sy * (h / 2 - 0.055), 0.04);
-        nail.rotation.x = Math.PI / 2;
-        g.add(nail);
-      }
-    }
-  }
-  return g;
+  return signBoard(w, h, faceMat, frameMat, nails, seams);
 }
 
 /** 烟气组 hubSmoke：原点在烟口，3 个半透明浅灰球沿漂移方向串升（与村庄 vSmoke 同口径）。 */
@@ -145,112 +81,87 @@ function footDressing(parent: THREE.Group, cx: number, cz: number, stoneM: THREE
   parent.add(shell);
 }
 
-/**
- * 横牌文字锚点（模型坐标）：横牌白板中心在建筑高度约 51%、宽占建筑宽 42%，
- * 与 village-buildings.ts 的拼合口径一致。场景层经 anchorPx 取同一次取景换算后的
- * 画布像素落字，几何调整后只需同步这一处常量，文字不会脱位。
- */
-export const HUB_SIGN_ANCHOR = { x: 0, y: 0.995, w: 0.79, h: 0.22 };
-
 /* ============================================================
  * 据点功能建筑共用骨架
  * ============================================================ */
 
 /**
- * 据点建筑配色：每栋按「亮面 / 主色 / 暗面」三档存，墙、屋顶、门各自成档，
- * 与现有 hubscene.ts 色块版的 pal 三档一一对应（同一建筑换形不换色）。
- * roof 档在色块版里没有独立屋顶色时由主色派生（暗面加深），这里直接给三档：
- * 屋顶主色取主色压暗一档，细节身份色另行登记在变体分化段。
+ * 配色派生：每栋只登记「墙面主色 / 屋顶主色 / 门色」三个基色，亮面与阴影面
+ * 由 tierTone() 统一派生。亮面向奶油白提、阴影面压进靛青紫，这样十四栋的
+ * 明度和饱和度天然成族，换色只改一个基色，也不会再出现某一栋单独偏灰发黑。
+ * palette 覆盖仍认旧的 light/main/dark/roofLight/roofMain/roofDark 键。
+ */
+const CREAM_TINT = new THREE.Color(0xfff4de);
+const INDIGO_TINT = new THREE.Color(0x3b3464);
+function tierTone(base: number) {
+  const c = new THREE.Color(base);
+  return {
+    light: c.clone().lerp(CREAM_TINT, 0.2).getHex(),
+    main: c.getHex(),
+    dark: c.clone().lerp(INDIGO_TINT, 0.46).multiplyScalar(0.92).getHex(),
+  };
+}
+function roofTone(base: number) {
+  const c = new THREE.Color(base);
+  return {
+    light: c.clone().lerp(CREAM_TINT, 0.30).getHex(),
+    main: c.getHex(),
+    dark: c.clone().lerp(INDIGO_TINT, 0.44).multiplyScalar(0.84).getHex(),
+  };
+}
+function hubPreset(wallW: number, wallH: number, wallD: number, tiers: number, wallBase: number, roofBase: number, door: number) {
+  const wall = tierTone(wallBase);
+  const roof = roofTone(roofBase);
+  return {
+    wallW, wallH, wallD, tiers, door, doorX: 0,
+    light: wall.light, main: wall.main, dark: wall.dark,
+    roofLight: roof.light, roofMain: roof.main, roofDark: roof.dark,
+  };
+}
+
+/**
+ * 十四栋的基色：暖杏（装备/寿司）、薰衣草（工坊/相机）、海盐薄荷（护符/养鱼场/
+ * 村庄）、清透海蓝（材料/码头）、奶油与纸黄（书屋/告示/陆地农场）、靛紫
+ * （游戏厅/睡觉）。门色统一走暖木，把整条街串成同一套木作。
  */
 const HUB_PRESETS: Record<string, any> = {
-  shop: {
-    wallW: 1.88, wallH: 1.06, wallD: 0.78, tiers: 3,
-    light: 0x8a5a30, main: 0x6d4523, dark: 0x4a2e16,
-    roofLight: 0x5c3a1e, roofMain: 0x42301c, roofDark: 0x2e2014,
-    door: 0x4f3520, doorX: 0,
-  },
-  workshop: {
-    wallW: 1.88, wallH: 1.06, wallD: 0.78, tiers: 3,
-    light: 0x5b4a6e, main: 0x463458, dark: 0x2d2138,
-    roofLight: 0x3a2c4c, roofMain: 0x2c2138, roofDark: 0x1e1828,
-    door: 0x352a4a, doorX: 0,
-  },
-  amulet: {
-    wallW: 1.88, wallH: 1.06, wallD: 0.78, tiers: 3,
-    light: 0x2f6f76, main: 0x24565c, dark: 0x163a3f,
-    roofLight: 0x2a6a72, roofMain: 0x1f4c52, roofDark: 0x143236,
-    door: 0x3a2e20, doorX: 0,
-  },
-  material: {
-    wallW: 1.88, wallH: 1.06, wallD: 0.78, tiers: 3,
-    light: 0x6b6f4e, main: 0x565a3e, dark: 0x383c28,
-    roofLight: 0x4e5238, roofMain: 0x3a3e2a, roofDark: 0x282c1e,
-    door: 0x4a3826, doorX: 0,
-  },
-  codex: {
-    wallW: 1.88, wallH: 1.06, wallD: 0.78, tiers: 3,
-    light: 0x7d5c3d, main: 0x64472e, dark: 0x42301e,
-    roofLight: 0x5c442c, roofMain: 0x463222, roofDark: 0x302416,
-    door: 0x4a3421, doorX: 0,
-  },
-  board: {
-    wallW: 1.88, wallH: 1.06, wallD: 0.78, tiers: 3,
-    light: 0x7a6a4a, main: 0x5f5138, dark: 0x3e3424,
-    roofLight: 0x564a34, roofMain: 0x403826, roofDark: 0x2c261a,
-    door: 0x4a3a24, doorX: 0,
-  },
-  dock: {
-    // 码头小屋矮一截：墙矮、屋顶两层，吊灯与绞盘在门前读出「出海口」
-    wallW: 1.88, wallH: 0.92, wallD: 0.78, tiers: 2,
-    light: 0x4a6a7a, main: 0x3a5462, dark: 0x263a44,
-    roofLight: 0x3c5c6a, roofMain: 0x2c4652, roofDark: 0x1e323c,
-    door: 0x2a3a44, doorX: 0,
-  },
-  camera: {
-    wallW: 1.88, wallH: 1.06, wallD: 0.78, tiers: 3,
-    light: 0x6a4a5e, main: 0x543a4a, dark: 0x382634,
-    roofLight: 0x4c3544, roofMain: 0x382634, roofDark: 0x261a24,
-    door: 0x3a2a34, doorX: 0,
-  },
-  farm: {
-    wallW: 1.88, wallH: 1.06, wallD: 0.78, tiers: 3,
-    light: 0x5e7a3c, main: 0x4a612e, dark: 0x323e20,
-    roofLight: 0x465e2e, roofMain: 0x34461e, roofDark: 0x243014,
-    door: 0x3a2e16, doorX: 0,
-  },
-  arcade: {
-    wallW: 1.88, wallH: 1.06, wallD: 0.78, tiers: 3,
-    light: 0x3a4a6e, main: 0x2e3a56, dark: 0x1e2838,
-    roofLight: 0x32405e, roofMain: 0x242e44, roofDark: 0x18202e,
-    door: 0x2a3446, doorX: 0,
-  },
-  restaurant: {
-    wallW: 1.88, wallH: 1.06, wallD: 0.78, tiers: 3,
-    light: 0x8a4a3a, main: 0x6e3a2e, dark: 0x4a261e,
-    roofLight: 0x66362a, roofMain: 0x4a261e, roofDark: 0x341a14,
-    door: 0x4a2e22, doorX: 0,
-  },
-  sleep: {
-    wallW: 1.88, wallH: 1.06, wallD: 0.78, tiers: 3,
-    light: 0x4a3a5e, main: 0x3a2e4a, dark: 0x261e32,
-    roofLight: 0x40324e, roofMain: 0x2e2438, roofDark: 0x201826,
-    door: 0x2e2438, doorX: 0,
-  },
-  village: {
-    wallW: 1.88, wallH: 1.06, wallD: 0.78, tiers: 3,
-    light: 0x3c5a4a, main: 0x2e463a, dark: 0x1e3026,
-    roofLight: 0x344e40, roofMain: 0x263a2e, roofDark: 0x1a2a20,
-    door: 0x2a3a2e, doorX: 0,
-  },
+  shop: hubPreset(1.88, 1.06, 0.78, 3, 0xe8ac70, 0xec5b42, 0x7a5240),
+  workshop: hubPreset(1.88, 1.06, 0.78, 3, 0x9c8ac9, 0x6d5fa8, 0x564a72),
+  amulet: hubPreset(1.88, 1.06, 0.78, 3, 0x8fd2c2, 0x58a6b8, 0x70503a),
+  material: hubPreset(1.88, 1.06, 0.78, 3, 0xd9c08f, 0x1d90ae, 0x7a5642),
+  codex: hubPreset(1.88, 1.06, 0.78, 3, 0xe9cfa6, 0x6756c1, 0x6f4f38),
+  board: hubPreset(1.88, 1.06, 0.78, 3, 0xf0dcb0, 0x72b8ae, 0x765846),
+  // 码头小屋矮一截：两层屋顶，吊灯与绞盘在门前读出「出海口」
+  dock: hubPreset(1.88, 0.92, 0.78, 2, 0x86bdd6, 0x147ab1, 0x4f5f6c),
+  camera: hubPreset(1.88, 1.06, 0.78, 3, 0xe3a9a2, 0x8c72b2, 0x6d4c59),
+  farm: hubPreset(1.88, 1.06, 0.78, 3, 0x9ad7b8, 0x109a74, 0x5f4c36),
+  arcade: hubPreset(1.88, 1.06, 0.78, 3, 0x6f6aa8, 0x504a8a, 0x3b3661),
+  restaurant: hubPreset(1.88, 1.06, 0.78, 3, 0xf0a374, 0xd96a5d, 0x6f4737),
+  sleep: hubPreset(1.88, 1.06, 0.78, 3, 0x938ac6, 0x615a99, 0x4b4473),
+  village: hubPreset(1.88, 1.06, 0.78, 3, 0x82c8b4, 0x199aaf, 0x4c5c4c),
+  // 陆地农场入口小屋：麦黄墙配赭色屋顶，与养鱼场的薄荷墙拉开陆水之分
+  landfarm: hubPreset(1.88, 1.06, 0.78, 3, 0xe2c179, 0xc07832, 0x6d5134),
 };
+
+/** 屋顶总高：与 shared hipRoof 的实际几何同源，招牌牌心 51% 才落得准。
+ *  三层形制是「下层腰檐 + 上层小屋面」，两层形制是一整坡大屋顶。 */
+export function hubTotalHeight(cfg: any) {
+  return cfg.wallH + (cfg.tiers === 3 ? 0.91 : 0.76);
+}
+
+// 码头只有两层屋顶。使用与实际木牌同一组几何尺寸，避免字体落在屋檐上。
+export function hubSignAnchor(variant: string) {
+  const cfg = HUB_PRESETS[variant] || HUB_PRESETS.shop;
+  return { x: cfg.doorX, y: hubTotalHeight(cfg) * 0.51, w: (cfg.wallW + 0.42) * 0.42, h: 0.22 };
+}
 
 /**
  * 据点功能建筑骨架：石基、竖板墙、分层收分屋顶、居中拱门、双暖光窗与空白横牌 plank
  * 五层共用，与 village-buildings.ts 的居民建筑骨架同语言；变体只在门头陈设、侧墙
  * 身份件与墙边堆物上分化（氧气瓶架 / 焰窗锻台 / 护符布幡 / 料筐秤 / 书橱窗 / 告示板 /
  * 吊灯绞盘 / 海面窗 / 鱼缸立牌 / 灯球招牌 / 寿司卷 / 月亮牌 / 渡口灯塔）。
- * opts.variant 认 shop/workshop/amulet/material/codex/board/dock/camera/farm/arcade/
- * restaurant/sleep/village 十三栋；未知变体退回 shop 形制并补齐尺寸，避免整栋塌成 NaN。
+ * opts.variant 认 shop/workshop/amulet/material/codex/board/dock/camera/farm/landfarm/
+ * arcade/restaurant/sleep/village 十四栋；未知变体退回 shop 形制并补齐尺寸，避免整栋塌成 NaN。
  */
 export function buildHubBuilding(variant: string, p: any = {}, opts: any = {}) {
   const g = new THREE.Group();
@@ -269,116 +180,118 @@ export function buildHubBuilding(variant: string, p: any = {}, opts: any = {}) {
   if (p.wall) cfg.main = p.wall;
   if (p.roof) cfg.roofMain = p.roof;
 
-  const totalH = cfg.wallH + 0.14 + (cfg.tiers === 3 ? 0.28 + 0.26 + 0.24 - 0.06 : 0.33 + 0.29 - 0.03);
-  const totalW = cfg.wallW + 0.42;
-
   const lightM = mat(cfg.light, 0.75);
   const mainM = mat(cfg.main, 0.8);
   const darkM = mat(cfg.dark, 0.85);
-  const roofLightM = mat(cfg.roofLight, 0.8, { flatShading: true });
-  const roofMainM = mat(cfg.roofMain, 0.85, { flatShading: true });
-  const roofDarkM = mat(cfg.roofDark, 0.85);
-  const trimM = mat(0x4a3421, 0.75);
-  const stoneLightM = mat(0x9aa0a3, 0.95);
-  const stoneDarkM = mat(0x6e7478, 0.95);
-  const ropeM = mat(0xa8845c, 0.85);
+  const roofLightM = mat(cfg.roofLight, 0.78);
+  const roofMainM = mat(cfg.roofMain, 0.82);
+  const roofDarkM = mat(cfg.roofDark, 0.86);
+  const trimM = mat(0xa5764f, 0.76);
+  const trimLightM = mat(0xf2d9ae, 0.7);
+  const stoneLightM = mat(0xbac2c6, 0.95);
+  const stoneDarkM = mat(0x8d99a2, 0.95);
+  const ropeM = mat(CRAFT.rope, 0.85);
 
   const wallW = cfg.wallW, wallH = cfg.wallH, wallD = cfg.wallD;
   const frontZ = wallD / 2;
   const wallBottom = 0.14;
   const wallTop = wallBottom + wallH;
 
-  /* --- 石基座：两级叠石（下级深色宽、上级浅色收分），墙体坐进上层 ----- */
-  addBox(g, wallW + 0.3, 0.11, wallD + 0.2, stoneDarkM, 0, 0.055, 0);
-  addBox(g, wallW + 0.18, 0.1, wallD + 0.12, stoneLightM, 0, 0.145, 0);
-  for (let i = 0; i < 7; i++) {
-    const bx = -wallW / 2 - 0.02 + i * ((wallW + 0.06) / 6);
-    if (Math.abs(bx - cfg.doorX) < 0.34) continue;
-    g.add(stone(0.1, 0.055, 0.045, i % 2 ? stoneLightM : stoneDarkM, bx, 0.07, frontZ + 0.1));
-  }
+  /* --- 石基座：两级叠石（下级深色宽、上级浅色收分），墙脚一排错位扁石压地 ------ */
+  stoneFooting(g, {
+    w: wallW, d: wallD, front: frontZ, light: stoneLightM, dark: stoneDarkM,
+    doorX: cfg.doorX, doorHalf: 0.34, top: 0.145,
+  });
 
-  /* --- 木板墙：主墙体外贴一排竖向薄板，亮主色交替 + 高度方向上下沿压条结构化 ------- */
-  addBox(g, wallW, wallH, wallD, mainM, 0, wallBottom + wallH / 2, 0);
-  const plankCount = Math.max(5, Math.floor(wallW / 0.24));
+  /* --- 木板墙：上段竖向雨淋板、下段横向墙裙、腰线分界，四角圆角角柱把墙体收住 ------- */
+  g.add(craftBox(wallW, wallH, wallD, mainM, 0, wallBottom + wallH / 2, 0, 0.02));
+  const plankCount = Math.max(5, Math.floor(wallW / 0.3));
   const plankW = wallW / plankCount;
   for (let i = 0; i < plankCount; i++) {
     const px = -wallW / 2 + plankW * (i + 0.5);
-    addBox(g, plankW - 0.018, wallH - 0.02, 0.045, i % 2 ? lightM : mainM, px, wallBottom + wallH / 2, frontZ + 0.006 + Math.sin(i * 2.7 + wallW) * 0.004);
+    g.add(stripBox(plankW - 0.026, wallH * 0.7, 0.05, i % 3 === 1 ? lightM : mainM,
+      px, wallBottom + wallH * 0.63, frontZ + Math.sin(i * 2.1 + wallW) * 0.004));
   }
+  for (let i = 0; i < 2; i++) {
+    g.add(stripBox(wallW - 0.06, wallH * 0.09, 0.05, darkM,
+      0, wallBottom + 0.07 + i * 0.105, frontZ + 0.004));
+  }
+  g.add(craftBox(wallW + 0.03, 0.045, 0.07, trimM, 0, wallBottom + wallH * 0.29, frontZ + 0.018, 0.014));
   for (const sx of [-1, 1]) {
-    for (const pz of [-0.26, 0.02, 0.28]) {
-      addBox(g, 0.04, wallH - 0.04, 0.2, pz === 0.02 ? darkM : mainM, sx * (wallW / 2 + 0.008), wallBottom + wallH / 2, pz);
+    g.add(craftBox(0.1, wallH + 0.02, 0.12, trimM, sx * (wallW / 2 - 0.05), wallBottom + wallH / 2, frontZ - 0.03, 0.02));
+    for (const pz of [-0.22, 0.22]) {
+      g.add(stripBox(0.04, wallH - 0.06, 0.16, pz > 0 ? darkM : mainM, sx * (wallW / 2 + 0.005), wallBottom + wallH / 2, pz));
     }
   }
-  addBox(g, wallW + 0.04, 0.07, 0.06, trimM, 0, wallTop - 0.045, frontZ + 0.02); // 墙顶横梁
-  addBox(g, wallW + 0.04, 0.06, 0.06, trimM, 0, wallBottom + 0.045, frontZ + 0.02); // 墙脚地梁
-  for (const sx of [-1, 1]) {
-    addBox(g, 0.09, wallH + 0.02, 0.07, trimM, sx * (wallW / 2 - 0.045), wallBottom + wallH / 2, frontZ + 0.02); // 角柱
+  g.add(craftBox(wallW + 0.05, 0.075, 0.1, trimLightM, 0, wallTop - 0.045, frontZ - 0.005, 0.02)); // 墙顶压梁
+  g.add(craftBox(wallW + 0.05, 0.06, 0.09, trimM, 0, wallBottom + 0.032, frontZ + 0.002, 0.016)); // 墙脚地梁
+
+  /* --- 屋顶：三层形制走重檐（下层腰檐托起上层小屋面），两层形制走一整坡大屋顶；
+   * 檐板外挑、檐下露出三根方椽、正坡铺筒瓦，山墙不再是一个个梯形盒子 ---------- */
+  const eaveY = wallTop - 0.02;
+  const roofW = wallW + 0.32;
+  const roofD = wallD + 0.18;
+  let ridgeY: number;
+  let roofTopY: number;
+  if (cfg.tiers === 3) {
+    hipRoof(g, {
+      w: roofW, d: roofD, rise: 0.26, ridge: wallW - 0.12, topD: wallD - 0.22, y: eaveY,
+      roof: roofMainM, trim: roofLightM, cap: roofDarkM,
+    });
+    const bandY = eaveY + 0.315;
+    g.add(craftBox(wallW - 0.12, 0.14, wallD - 0.2, lightM, 0, bandY + 0.07, 0, 0.03));
+    for (const sx of [-1, 1]) {
+      g.add(craftBox(0.24, 0.08, 0.03, mat(0xffe6b8, 0.3, { emissive: 0xffb257, emissiveIntensity: 1.2 }),
+        sx * 0.26, bandY + 0.08, (wallD - 0.2) / 2 + 0.012, 0.01));
+    }
+    ridgeY = hipRoof(g, {
+      w: wallW - 0.02, d: wallD - 0.06, rise: 0.24, ridge: 0.56, y: bandY + 0.13,
+      roof: roofMainM, trim: roofDarkM, cap: roofDarkM, courses: false,
+    });
+    roofTopY = ridgeY;
+  } else {
+    ridgeY = hipRoof(g, {
+      w: roofW, d: roofD + 0.04, rise: 0.52, ridge: wallW - 0.34, y: eaveY,
+      roof: roofMainM, trim: roofLightM, cap: roofDarkM,
+    });
+    roofTopY = ridgeY;
   }
 
-  /* --- 分层屋顶：3 级（码头小屋 2 级）收窄叠层，层间压深色檐条，顶层压屋脊圆柱 --- */
-  const rows = cfg.tiers === 3
-    ? [
-        { wB: wallW + 0.42, dB: wallD + 0.22, wT: wallW - 0.08, h: 0.28 },
-        { wB: wallW - 0.08, dB: wallD + 0.08, wT: wallW - 0.58, h: 0.26 },
-        { wB: wallW - 0.58, dB: wallD - 0.08, wT: wallW - 0.98, h: 0.24 },
-      ]
-    : [
-        { wB: wallW + 0.26, dB: wallD + 0.26, wT: wallW - 0.26, h: 0.33 },
-        { wB: wallW - 0.26, dB: wallD + 0.1, wT: wallW - 0.76, h: 0.29 },
-      ];
-  let cursorY = wallTop - 0.05;
-  let roofTopY = cursorY;
-  rows.forEach((row, idx) => {
-    const tierM = idx === rows.length - 1 ? roofLightM : idx % 2 ? roofLightM : roofMainM;
-    addBox(g, row.wB + 0.07, 0.05, row.dB + 0.07, roofDarkM, 0, cursorY + 0.026, 0); // 层间檐条
-    roofTier(g, row.wB, row.dB, row.wT, row.h, tierM, 0, cursorY + row.h / 2, 0);
-    roofTopY = cursorY + row.h;
-    cursorY += row.h - 0.03;
-  });
-  const topRow = rows[rows.length - 1];
-  const ridgeY = roofTopY + 0.03;
-  const ridgeLen = topRow.wT + 0.34;
-  const ridge = mesh(new THREE.CylinderGeometry(0.06, 0.06, ridgeLen, 12), roofDarkM, 0, ridgeY, 0);
-  ridge.rotation.z = Math.PI / 2;
-  g.add(ridge);
-  for (const sx of [-1, 1]) {
-    const cap = mesh(new THREE.CylinderGeometry(0.078, 0.078, 0.055, 12), roofDarkM, sx * ridgeLen / 2, ridgeY, 0);
-    cap.rotation.z = Math.PI / 2;
-    g.add(cap);
-  }
-
-  /* --- 拱顶门：大一号深色框拱在后、门板拱在前，门楣横梁压住拱顶，门槛石板接上石基 --- */
+  /* --- 拱顶门：门套拱、门板拱、三块门芯板、两道门铰与门槛石 -------------------- */
   const doorW = 0.52, doorH = 0.7;
-  const doorFrame = archMesh(doorW + 0.15, doorH + 0.13, 0.045, trimM);
-  doorFrame.position.set(cfg.doorX, wallBottom - 0.01, frontZ - 0.005);
-  g.add(doorFrame);
-  const door = archMesh(doorW, doorH, 0.055, mat(cfg.door, 0.7));
-  door.position.set(cfg.doorX, wallBottom, frontZ + 0.025);
-  g.add(door);
-  const doorFrontZ = frontZ + 0.095;
-  for (const gx of [-doorW / 6, doorW / 6]) {
-    addBox(g, 0.02, doorH * 0.72, 0.012, trimM, cfg.doorX + gx, wallBottom + doorH * 0.42, doorFrontZ);
-  }
-  addBox(g, doorW + 0.34, 0.09, 0.09, trimM, cfg.doorX, wallBottom + doorH + 0.1, frontZ + 0.05); // 门楣
-  g.add(blob(0.028, 0.028, 0.028, mat(0x8a7a5a, 0.35), cfg.doorX + doorW / 2 - 0.09, wallBottom + doorH * 0.48, doorFrontZ + 0.015)); // 把手
-  addBox(g, doorW + 0.26, 0.06, 0.26, stoneLightM, cfg.doorX, wallBottom + 0.03, frontZ + 0.14); // 门槛石
+  doorUnit(g, {
+    x: cfg.doorX, y: wallBottom, z: frontZ + 0.02, w: doorW, h: doorH,
+    leaf: mat(cfg.door, 0.72), frame: trimM, threshold: stoneLightM,
+  });
 
-  /* --- 窗：左右对称双窗（锻造焰窗与海面窗在分化段另建时跳过通用窗组） --- */
+  /* --- 窗：左右对称双窗（锻造焰窗与海面窗在分化段另建时跳过通用窗组） ---------- */
   if (variant !== 'workshop' && variant !== 'camera') {
-    rectWindow(g, -0.62, 0.74, frontZ + 0.045, 0.42, 0.36, trimM);
-    rectWindow(g, 0.62, 0.74, frontZ + 0.045, 0.42, 0.36, trimM);
+    const flower = variant === 'shop' || variant === 'material' || variant === 'codex' || variant === 'board' || variant === 'farm' || variant === 'landfarm' || variant === 'village';
+    const shutters = variant === 'sleep' || variant === 'restaurant';
+    for (const sx of [-1, 1]) {
+      windowUnit(g, {
+        x: sx * 0.62, y: 0.74, z: frontZ + 0.045, w: 0.42, h: 0.36,
+        frame: trimM, flower, shutters,
+      });
+    }
   }
+
+  crestAt(g,variant,eaveY+(cfg.tiers===3?.416:.319),roofD*.5+.086);
+
+  /* --- 生活细节：门口条纹踏垫 + 檐下一只吊盆（挂边按变体名确定性选侧） ---------- */
+  g.add(craftBox(0.56, 0.018, 0.26, mat(CRAFT.coral, 0.85), cfg.doorX, 0.012, frontZ + 0.24, 0.006));
+  g.add(craftBox(0.44, 0.02, 0.2, mat(CRAFT.cream, 0.85), cfg.doorX, 0.022, frontZ + 0.24, 0.006));
+  const hangSide = (variant.charCodeAt(0) + variant.length) % 2 ? 1 : -1;
+  hangingPlanter(g, hangSide * (wallW / 2 - 0.12), wallTop - 0.04, frontZ + 0.1, { scale: 0.9, pot: CRAFT.apricotDeep });
 
   /* --- 招牌横牌：中心固定高度约 51%、宽占建筑宽 42%（与村庄小屋同一拼合口径），
    * 两根短绳把 plank 吊在墙顶横梁下，绳脚钉点落在横梁高度 ------------------ */
-  const signY = totalH * 0.51;
-  const signW = totalW * 0.42;
-  const sign = namePlank(signW, 0.22, mat(0xe8d3a8, 0.65), trimM);
-  sign.position.set(cfg.doorX, signY, frontZ + 0.125);
+  const { y: signY, w: signW, h: signH } = hubSignAnchor(variant);
+  const sign = namePlank(signW, signH, mat(0xf6e7c8, 0.66), trimM, false, true);
+  sign.position.set(cfg.doorX, signY, frontZ + 0.14);
   g.add(sign);
   for (const sx of [-1, 1]) {
-    g.add(limbSegment([cfg.doorX + sx * signW * 0.42, signY + 0.11, frontZ + 0.1], [cfg.doorX + sx * signW * 0.3, signY + 0.2, frontZ + 0.015], 0.012, ropeM));
+    g.add(limbSegment([cfg.doorX + sx * signW * 0.42, signY + 0.11, frontZ + 0.12], [cfg.doorX + sx * signW * 0.3, signY + 0.2, frontZ + 0.015], 0.012, ropeM));
   }
 
   /* ==========================================================
@@ -485,16 +398,18 @@ export function buildHubBuilding(variant: string, p: any = {}, opts: any = {}) {
 
   if (variant === 'amulet') {
     // 护符摊：门楣下横杆吊一排布幡，幡面交替色、每幅一片小护符坠在下摆
-    const rodY = 1.02;
+    // 横杆只跨两侧，中间给招牌留出完整的字面：幡面成对挂在门洞两肩，
+    // 既不挡牌面也不挡门洞，读起来还是护符摊的垂布。
+    const rodY = 0.96;
     const rod = mesh(new THREE.CylinderGeometry(0.02, 0.02, 1.7, 10), trimM, 0, rodY, frontZ + 0.14);
     rod.rotation.z = Math.PI / 2;
     g.add(rod);
-    const bannerCols = [0xe8836b, 0xf7b733, 0x7fb6c9, 0xe8836b, 0x7aa85a];
-    for (let i = 0; i < 5; i++) {
-      const bx2 = -0.68 + i * 0.34;
-      const banner = addBox(g, 0.26, 0.34, 0.03, mat(bannerCols[i], 0.85), bx2, rodY - 0.19, frontZ + 0.14 + (i % 2 ? 0.012 : -0.008), (i % 2 ? 0.02 : -0.015));
-      addCyl(g, 0.012, 0.012, 0.08, mat(0x8a7a5a, 0.5), bx2, rodY - 0.4, banner.position.z, 8);
-      g.add(blob(0.035, 0.045, 0.02, mat(0xf2e3c6, 0.35, { emissive: 0xd9a94f, emissiveIntensity: 0.5 }), bx2, rodY - 0.47, banner.position.z));
+    const bannerCols = [0xe8836b, 0xf7b733, 0x7fb6c9, 0xe8836b];
+    for (let i = 0; i < 4; i++) {
+      const bx2 = (i < 2 ? -1 : 1) * (0.5 + (i % 2) * 0.22);
+      const banner = addBox(g, 0.2, 0.24, 0.03, mat(bannerCols[i], 0.85), bx2, rodY - 0.14, frontZ + 0.14 + (i % 2 ? 0.012 : -0.008), (i % 2 ? 0.02 : -0.015));
+      addCyl(g, 0.011, 0.011, 0.06, mat(0x8a7a5a, 0.5), bx2, rodY - 0.29, banner.position.z, 8);
+      g.add(blob(0.03, 0.038, 0.018, mat(0xf2e3c6, 0.35, { emissive: 0xd9a94f, emissiveIntensity: 0.5 }), bx2, rodY - 0.34, banner.position.z));
     }
     // 摊台：门前矮木台上摊开三枚护符与一只小陶罐
     addBox(g, 0.9, 0.16, 0.36, trimM, -0.55, 0.08, frontZ + 0.3);
@@ -753,18 +668,21 @@ export function buildHubBuilding(variant: string, p: any = {}, opts: any = {}) {
     rollG.position.set(0, 1.2, frontZ + 0.12);
     rollG.rotation.z = -0.08;
     g.add(rollG);
-    const rollBody = mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.52, 20), mat(0x2c2f33, 0.55), 0, 0, 0);
+    // 卷身压成海苔墨绿，两端露出米白切面与珊瑚色鱼生：远看是一枚寿司，
+    // 不是一条黑柱；卷下垫一片浅木托板，读作端在牌顶的招牌而不是贴在屋面上。
+    addBox(rollG, 0.6, 0.035, 0.2, trimLightM, 0, -0.1, 0);
+    const rollBody = mesh(new THREE.CylinderGeometry(0.095, 0.095, 0.46, 20), mat(0x2f4a52, 0.6), 0, 0, 0);
     rollBody.rotation.z = Math.PI / 2;
     rollG.add(rollBody);
     for (const sx of [-1, 1]) {
-      const endM = mat(0xf2e9d8, 0.5);
-      const end = mesh(new THREE.CylinderGeometry(0.095, 0.095, 0.03, 20), endM, sx * 0.27, 0, 0);
+      const endM = mat(0xf7f0dc, 0.55);
+      const end = mesh(new THREE.CylinderGeometry(0.084, 0.084, 0.028, 20), endM, sx * 0.242, 0, 0);
       end.rotation.z = Math.PI / 2;
       rollG.add(end);
-      rollG.add(blob(0.045, 0.045, 0.03, mat(0xe8836b, 0.45), sx * 0.29, 0, 0));
+      rollG.add(blob(0.046, 0.046, 0.03, mat(CRAFT.coral, 0.5), sx * 0.258, 0, 0));
     }
-    g.add(limbSegment([-0.5, 1.28, frontZ + 0.1], [-0.26, 1.3, frontZ + 0.12], 0.014, ropeM));
-    g.add(limbSegment([0.5, 1.28, frontZ + 0.1], [0.26, 1.3, frontZ + 0.12], 0.014, ropeM));
+    g.add(limbSegment([-0.44, 1.24, frontZ + 0.1], [-0.24, 1.26, frontZ + 0.12], 0.014, ropeM));
+    g.add(limbSegment([0.44, 1.24, frontZ + 0.1], [0.24, 1.26, frontZ + 0.12], 0.014, ropeM));
     // 暖帘：门洞上沿横杆加两幅短帘，红白条纹
     const curtainRod = mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.8, 10), trimM, 0, 0.98, frontZ + 0.12);
     curtainRod.rotation.z = Math.PI / 2;
@@ -843,6 +761,51 @@ export function buildHubBuilding(variant: string, p: any = {}, opts: any = {}) {
       g.add(loop);
     }
     footDressing(g, 0.3, frontZ + 0.26, stoneLightM, mat(0xf2e3c6, 0.5));
+  }
+
+  if (variant === 'landfarm') {
+    // 陆地农场入口：门楣稻穗招牌（金穗束加绿叶辫），门左苗箱架（土箱加苗尖），门右锄叉与水桶。
+    // 与养鱼场同为农场双入口，身份件全走「土与苗」语言，与隔壁工坊的炉火件不混。
+    const riceG = new THREE.Group();
+    riceG.position.set(0, 1.18, frontZ + 0.12);
+    g.add(riceG);
+    const riceM = mat(0xd9a441, 0.55);
+    const leafM = mat(0x5e8a3c, 0.6);
+    for (let i = 0; i < 5; i++) {
+      const ex2 = -0.2 + i * 0.1;
+      riceG.add(finFan(0.09, 0.14, 0.02, riceM, ex2, 0.02, 0, Math.PI / 2 - 0.5 + i * 0.25, 'round'));
+      riceG.add(limbSegment([ex2, -0.14, 0], [ex2, 0.02, 0], 0.012, mat(0xb8862e, 0.6)));
+    }
+    riceG.add(blob(0.05, 0.035, 0.03, mat(0xa63a2e, 0.6), 0, -0.16, 0.01));
+    for (const sx of [-1, 1]) {
+      riceG.add(finFan(0.12, 0.16, 0.02, leafM, sx * 0.28, -0.06, -0.01, sx < 0 ? 2.2 : 0.9, 'round'));
+    }
+    // 苗箱架：门左侧两层木架，下层一只土箱探出绿苗尖，上层空箱摞放
+    const rackX = -0.82;
+    addBox(g, 0.52, 0.05, 0.22, trimM, rackX, 0.28, frontZ + 0.18);
+    addBox(g, 0.52, 0.05, 0.22, trimM, rackX, 0.62, frontZ + 0.18);
+    for (const sx of [-1, 1]) addBox(g, 0.05, 0.66, 0.05, trimM, rackX + sx * 0.24, 0.45, frontZ + 0.1);
+    addBox(g, 0.46, 0.14, 0.2, mat(0x6b4a2f, 0.85), rackX, 0.38, frontZ + 0.18);
+    addBox(g, 0.4, 0.03, 0.16, mat(0x4a3626, 0.95), rackX, 0.455, frontZ + 0.18);
+    for (let i = 0; i < 4; i++) {
+      g.add(finFan(0.06, 0.1, 0.015, leafM, rackX - 0.15 + i * 0.1, 0.5, frontZ + 0.18, Math.PI / 2 - 0.35 + i * 0.22, 'round'));
+    }
+    addBox(g, 0.4, 0.12, 0.18, mat(0x8a6a44, 0.85), rackX, 0.71, frontZ + 0.18);
+    // 锄叉靠墙（门右）：长柄斜倚，叉头三齿朝下，水桶蹲在柄脚
+    const hoeG = new THREE.Group();
+    hoeG.position.set(0.8, 0.02, frontZ + 0.14);
+    hoeG.rotation.z = 0.22;
+    g.add(hoeG);
+    hoeG.add(limbSegment([0, 0.1, 0], [0, 0.92, 0], 0.022, mat(0x8a6a44, 0.8)));
+    for (const tx of [-0.045, 0, 0.045]) {
+      hoeG.add(limbSegment([tx * 0.4, 0.3, 0], [tx, 0.1, 0], 0.011, mat(0x8a93a3, 0.4)));
+    }
+    const bucket = mesh(new THREE.CylinderGeometry(0.11, 0.085, 0.16, 14), mat(0x7a5a3c, 0.8), 0.72, 0.08, frontZ + 0.22);
+    g.add(bucket);
+    const bucketRim = mesh(new THREE.TorusGeometry(0.11, 0.014, 8, 18), mat(0x5c4430, 0.8), 0.72, 0.155, frontZ + 0.22);
+    bucketRim.rotation.x = Math.PI / 2;
+    g.add(bucketRim);
+    footDressing(g, -0.3, frontZ + 0.26, stoneDarkM, mat(0xf2e3c6, 0.5));
   }
 
   return g;

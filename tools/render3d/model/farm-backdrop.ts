@@ -1,37 +1,8 @@
-/**
- * farm-backdrop.ts — 养鱼场全屏背景（fixedFrame 1280×720 整屏，halfW=4.8 / halfH=2.7）。
- *
- * 坐标口径：模型 x∈[-4.8,4.8]、y∈[-2.7,2.7]，屏幕像素与模型 y 的换算是
- *   y = 2.7 − 屏幕y×(5.4/720)，屏幕 x 换算是 x = −4.8 + 屏幕x×(9.6/1280)。
- * 全部满幅带都取宽 10.6（超屏两边各 0.5），上下带互相搭接，保证整屏无透明边。
- * 根组恒静止（scene 式 fixedFrame 的 poseAnim 根部不动），动效全在下列命名子组，
- * 建造器只建组并给基姿，基姿即 phase=0 的姿态（各增量在 phase=0 时为 0）：
- *   - farmSun      太阳整组（晕圈+核心同组，主 Agent 注册脉冲增量的节点）；
- *   - farmClouds   白云整组（单向轮播：同一屏图样按 tile 宽盖三份，poseAnim
- *     整组向左平移满一 tile 宽复位，见下方云场口径与 scene.ts 的 farmClouds）；
- *   - farmBirds    飞鸟整组（组内三只鸟，增量为整组平移/浮沉）；
- *   - farmCanopy0..farmCanopy4  五棵远景树的树冠组，原点在树冠中心偏下，增量为轻摆。
- * 集成时由主 Agent 在 poseAnim 的 partDelta 注册上述节点名，本文件只负责建组。
- *
- * 关键水平线（模型 y，括号内为对应屏幕 y）：
- *   - 天空带接缝：y=1.30（≈187）、y=0.52（≈291），三张大面 z=−4.0/−3.6/−3.2 分层；
- *   - 远山主脊：基线 y≈0.45（≈300），远脊基线 y≈0.565（≈285），z≈−3.14/−3.02；
- *   - 篱笆带：横杆 y=0.175（≈337）与 y=0.05（≈353），木桩顶 ≈0.26、底 ≈−0.04；
- *   - 草地起：y=−0.825（470）；
- *   - 路肩线：y=−1.155..−1.21（514..521），路面整带 y=−1.155..−2.245（514..659）；
- *   - 草地下沿深色过渡带：y=−2.50..−3.05（≈693 至屏底外）。
- * 色调对照 src/scripts/scenes/farm.ts 的 drawWorldBackdrop：天空取其四级空渐变的
- * 上三级蓝—青—暖雾色，山影取其低饱和蓝绿（略加深成不透明剪影），草地取 #6d8a52、
- * 土路取 #9a8a68，木栅栏与木牌共用同一套木色（见 fenceM 的 0x8a6a45）。
- *
- * opts.mode 为 'fish'|'kelp'，两种模式共用同一几何与同一次散布（种子消耗次序完全
- * 相同），只换调色板：fish 模式天色略蓝（天空前两级更蓝）、kelp 模式草地略绿
- * （草带三级绿色都往绿推），其余元素（山/栅栏/路/太阳/云/鸟/树）同色同位。
- * opts.seed 决定云/树/木桩/路短划的确定性散布，算法与 scene.ts 的 buildScene
- * 同款 LCG（1664525/1013904223），不用 Math.random。
- */
+/** 农场全景按 9.6 × 5.4 取景。山、栅栏和路面另有供横向平铺的独立模型，
+ *  这里仅负责组装。太阳、云、飞鸟与树冠的运动由 scene.ts 统一驱动。 */
 import * as THREE from 'three';
-import { mat, mesh, blob, fin, FARM_CLOUD_TILE_W } from './base.ts';
+import { horizon } from './finish.ts';
+import { mat, mesh, blob, fin, FARM_CLOUD_TILE_W, FARM_TILE_W } from './base.ts';
 import { buildFarmHills } from './farm-parts/hills.ts';
 import { buildFarmFence } from './farm-parts/fence.ts';
 import { buildFarmGround } from './farm-parts/ground.ts';
@@ -49,27 +20,18 @@ export function buildFarmBackdrop(p: any = {}, opts: any = {}) {
   // 天空以外的草地和道路配色已经移入 ground 独立模型；这里只保留全景自身的
   // 三级天空色。远山、栅栏和地面的数值分别由 hills、fence 与 ground 文件维护。
   const PAL = {
-    skyTop: kelpMode ? 0x6aadc2 : 0x63a9db,
-    skyMid: kelpMode ? 0xa2c9b0 : 0x94c2cc,
-    skyLow: kelpMode ? 0xd9dfa4 : 0xcfdfb9,
+    skyTop: kelpMode ? 0x469ece : 0x4bb6ee,
+    skyMid: kelpMode ? 0x9be6db : 0x94e5ee,
+    skyLow: kelpMode ? 0xffedb0 : 0xffedbd,
   };
 
   // 背景平色带：用 MeshBasicMaterial 保 2D 对照色不被灯光染偏，几何仍是普通面片，
   // 与 scene.ts 的 backdropPlane 分层做法一致，只是省去逐带的光照差。
   const basic = (color: number) => new THREE.MeshBasicMaterial({ color });
-  const flatBand = (w: number, h: number, color: number, x: number, y: number, z: number) => {
-    const m = mesh(new THREE.PlaneGeometry(w, h), basic(color), x, y, z);
-    m.name = 'farm-band';
-    g.add(m);
-    return m;
-  };
-  /* ---------- 天空：三张大 backdropPlane 分层（z=-4.0/-3.6/-3.2），带边互搭接 ----------
-   * 上带从屏顶外（y≈3.05）起、压到 y≈1.0；中带顶边成第一道色阶缝（y=1.30）；
-   * 低带顶边 y=0.52 贴在远山脊背后，缝基本被山脊盖住。低带下沿到 y=-1.0，
-   * 负责填山脚（y≈-0.25）到草地起（y=-0.825）之间的暖雾空场（对应 2D 的 #c9b98a 段）。 */
-  flatBand(10.6, 2.05, PAL.skyTop, 0, 2.02, -4.0);
-  flatBand(10.6, 1.7, PAL.skyMid, 0, 0.45, -3.6);
-  flatBand(10.6, 1.52, PAL.skyLow, 0, -0.24, -3.2);
+  // 连续的暖雾色带落到地平线，前方的太阳、云和山脊仍有各自的纵深。
+  const sky = horizon(FARM_TILE_W,[[-1,0xffdfa4],[.08,PAL.skyLow],[1.33,PAL.skyMid],[3.05,PAL.skyTop]],-4);
+  sky.name = 'farm-band';
+  g.add(sky);
 
   /* ---------- 太阳：暖黄圆+双层外晕，核心与晕圈同组 'farmSun' ----------
    * 组原点即太阳中心（屏幕约 1050×90 → 模型 (3.08, 2.03)），晕圈脉冲缩放整组时
@@ -224,7 +186,12 @@ export function buildFarmBackdrop(p: any = {}, opts: any = {}) {
     cg.name = 'farmCanopy' + idx;
     cg.position.set(tx, canopyCY - 0.07 * s, z + 0.03);
     g.add(cg);
-    const cm = mat(def.c, 0.9);
+    const cm = mat(new THREE.Color(def.c).lerp(new THREE.Color(0x46be69),.48), .86);
+    const fruit = mat(idx%2 ? 0xff934d : 0xffc346);
+    for(let i=0;i<5;i++) {
+      const a = i*2.38;
+      cg.add(blob(.039*s,.051*s,.037*s,fruit,.31*s*Math.cos(a),(.04+.128*Math.sin(a))*s,.097*s));
+    }
     cg.add(blob(0.37 * s, 0.3 * s, 0.11 * s, cm, 0, 0.06 * s, 0));
     cg.add(blob(0.25 * s, 0.21 * s, 0.09 * s, cm, -0.26 * s, -0.02 * s, -0.01));
     cg.add(blob(0.25 * s, 0.21 * s, 0.09 * s, cm, 0.26 * s, -0.03 * s, 0.01));

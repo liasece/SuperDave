@@ -1,3 +1,4 @@
+import { mixHex } from './character.ts';
 /**
  * person.ts — 站立正面角色（戴夫立绘/厨师/顾客/NPC 共用骨架，2026-12-11 用共享
  * 档案层 character.ts 重写）。此前本文件自带一套写死坐标（髋 ±0.11、肩 ±0.27、
@@ -26,6 +27,7 @@
  * 三项均为 profile 驱动默认，显式 opts 优先，smith/elder 等无影响。
  */
 import * as THREE from 'three';
+import { softBox } from './finish.ts';
 import { mat, mesh, blob, fin, taperedTube, limbSegment } from './base.ts';
 import {
   resolveProfile, buildHeadGroup, buildTorso, buildHand,
@@ -77,22 +79,17 @@ export function buildPerson(p: any = {}, opts: any = {}) {
   const shoeHex = p.shoe ?? opts.shoeColor ?? 0x2a2f38;
   const shoeM = mat(shoeHex, 0.6);
 
-  /* ---------- 骨架：从地面逐段向上推导（总高约 1.8，头身比已含在档案 headH） ----------
-   * 鞋底 -0.90、踝关节落在鞋口内（y≈-0.78），大腿/小腿各 0.30*legScale，髋高由此
-   * 反推；躯干中心按 hipY+torsoLen/2+0.06 放，肩点在躯干上盖中心略下；头中心取
-   * 躯干顶再上抬 0.05*headH——这样下巴与嘴始终在胸盖前表面之外（若按字面
-   * hipY+0.72 定头中心，torsoR 大的档案如 Duff 头会被自己的躯干盖吞掉半张脸），
-   * 且头中心随 legScale/torsoLen/torsoR/headH 四项共同变化，每人高度都不同。 */
+  // 以鞋底反推髋、肩和颈高，让人物转头时下巴仍能露出领口。
   const ankleY = -0.78;
-  const thighLen = 0.30 * profile.legScale;
-  const shinLen = 0.30 * profile.legScale;
+  const thighLen = 0.272 * profile.legScale;
+  const shinLen = 0.272 * profile.legScale;
   const kneeY = ankleY + shinLen;
   const hipY = kneeY + thighLen;
   const torsoCenterY = hipY + profile.torsoLen / 2 + 0.06;
   const capCenterY = torsoCenterY + profile.torsoLen / 2;
   const torsoTopY = capCenterY + profile.torsoR;
   const shoulderY = capCenterY - profile.torsoR * 0.15;
-  const headCenterY = torsoTopY + 0.05 * profile.headH;
+  const headCenterY = torsoTopY + 0.166 * profile.headH;
   const headBottomY = headCenterY - 0.235 * profile.headH;
   const collarY = torsoTopY - profile.torsoR * 0.38;
 
@@ -178,14 +175,15 @@ export function buildPerson(p: any = {}, opts: any = {}) {
     shoeShape.quadraticCurveTo(0.055, 0.06, 0, 0.09);
     const shoeGeo = new THREE.ExtrudeGeometry(shoeShape, { depth: 0.09, bevelEnabled: true, bevelSize: 0.018, bevelThickness: 0.018, bevelSegments: 1, curveSegments: 10 });
     shoeGeo.rotateX(-Math.PI / 2);
-    shoeGeo.scale(k, 1, k);
+    shoeGeo.scale(k*1.141,1,k*1.33);
     legGroup.add(mesh(shoeGeo, shoeM, 0, -0.882 - hipY, 0.01));
-    const sole = mesh(shoeGeo, mat(darkenHex(shoeHex, 0.55), 0.7), 0, -0.896 - hipY, 0.01);
-    sole.scale.set(1.04, 0.3, 1.04);
+    const sole = mesh(shoeGeo, mat(mixHex(shoeHex,0xffdb99,.6),.68), 0, -0.896 - hipY, 0.01);
+    sole.scale.set(1.074,.258,1.055);
     legGroup.add(sole);
+    legGroup.add(blob(.08*k,.055,.083*k,shoeM,0,-.816-hipY,.069*k));
     // 系带：鞋面前部顶面两道浅色横条，与深色鞋面拉开对比
     for (const [lz, lw] of [[0.045, 0.075], [0.075, 0.062]]) {
-      legGroup.add(mesh(new THREE.BoxGeometry(lw * k, 0.016, 0.026), mat(0xd8d3c8, 0.7), 0, -0.77 - hipY, 0.01 + lz * k));
+      legGroup.add(mesh(new THREE.BoxGeometry(lw * k, 0.016, 0.026), mat(0xd8d3c8, 0.7), 0, -0.77 - hipY, 0.058 + lz * k));
     }
     g.add(legGroup);
   }
@@ -196,7 +194,7 @@ export function buildPerson(p: any = {}, opts: any = {}) {
   ));
 
   /* ---------- 躯干：buildTorso 单件胶囊（肚子已在顶点变形内），子网格命名 torso 供呼吸缩放 ---------- */
-  const torsoGroup = buildTorso(profile, clothM, clothM, 'front');
+  const torsoGroup = buildTorso(profile, clothM, null, 'front',outfit==='robe'?undefined:cloth2M,profile.name==='dave' && (outfit==='openShirt'||hat==='straw'));
   torsoGroup.position.set(0, torsoCenterY, 0);
   torsoGroup.children[0].name = 'torso'; // buildTorso 的第一个子件即躯干胶囊网格
   g.add(torsoGroup);
@@ -294,25 +292,39 @@ export function buildPerson(p: any = {}, opts: any = {}) {
 
   /* ---------- 服装分化：只靠改变轮廓的手段（正面的门襟/口袋/缝线仍保留，
    * 但位置全部由 torsoRadiusAt/frontZ 按档案推导，不再写死旧坐标） ---------- */
-  const btnM = mat(luminanceOf(clothHex) > 0.45 ? darkenHex(clothHex, 0.45) : lightenHex(clothHex, 0.5), 0.55);
+  const btnM=mat(outfit==='chef'?0x354565:0xffda86,.48);
   const showTie = opts.tie === true || typeof opts.tie === 'number' || p.tie != null;
   if (outfit === 'top') {
     if (!showTie) {
-      // 门襟 + 两枚中扣（戴领带时扣子会被领带盖住，跳过省得叠层穿模）
-      const placketH = profile.torsoLen * 0.92;
-      g.add(mesh(new THREE.BoxGeometry(0.055, placketH, 0.03), seamM, 0, torsoCenterY + 0.01, frontZ(0, torsoCenterY) + 0.002));
-      for (const dy of [profile.torsoLen * 0.22, -profile.torsoLen * 0.22]) {
-        const by = torsoCenterY + dy;
-        g.add(blob(0.017, 0.017, 0.012, btnM, 0, by, frontZ(0, by) + 0.008));
+      const points=Array.from({length:7},(_,i)=>{
+        const y=torsoCenterY+profile.torsoLen*(i/13-.36);
+        return [0,y,frontZ(0,y)+.002];
+      });
+      g.add(taperedTube(points,()=>.018,seamM,18,8));
+      for(const j of [1,3,5]){
+        const [x,y,z]=points[j];
+        g.add(blob(.018,.018,.012,btnM,x,y,z+.016));
       }
     }
-    // 胸袋：门襟侧一块浅色方袋 + 袋口深条，块面对比撑起正面
-    const pocketX = profile.torsoR * profile.torsoW * 0.5;
-    const pocketY = torsoCenterY + profile.torsoLen * 0.2;
-    const pocket = mesh(new THREE.BoxGeometry(0.095, 0.11, 0.02), mat(lightenHex(clothHex, 0.22), 0.7), pocketX, pocketY, frontZ(pocketX, pocketY) - 0.004);
-    pocket.rotation.x = -0.1;
-    g.add(pocket);
-    g.add(mesh(new THREE.BoxGeometry(0.1, 0.022, 0.024), seamM, pocketX, pocketY + 0.058, frontZ(pocketX, pocketY + 0.058) - 0.002));
+    if(['customer_a','customer_b','customer_c','kobura'].includes(profile.name)&&!opts.farmhand){
+      const band=mat(profile.name==='customer_b'?0xff987f:0xffe2b1);
+      const trim=mat(darkenHex(clothHex,.694));
+      for(const s of [-1,1]){
+        const x=.121*s;
+        const y=collarY-.036;
+        g.add(taperedTube([[x,y+.062,frontZ(x,y+.062)],[s*.071,y-.017,frontZ(.071,y-.017)+.015],[0,y-.072,frontZ(0,y-.072)+.009]],t=>.028*(1-.4*t),band,14,8));
+        const py=torsoCenterY+profile.torsoLen*.131;
+        if(s===1){
+          const pocket=new THREE.Group();
+          pocket.position.set(x,py,frontZ(x,py)+.003);
+          pocket.rotation.y=.448;
+          pocket.add(softBox(.102,.088,.026,trim,0,-.014,0,.013));
+          pocket.add(softBox(.116,.025,.032,band,0,.024,.003,.01));
+          pocket.add(blob(.011,.011,.007,btnM,0,-.002,.014));
+          g.add(pocket);
+        }
+      }
+    }
   }
   if (outfit === 'top' || outfit === 'openShirt') {
     // 肩缝：自领口沿肩弧滑到袖窿顶的斜缝细管，点位沿躯干椭圆表面走，把躯干与袖管接合线读出来
@@ -327,12 +339,21 @@ export function buildPerson(p: any = {}, opts: any = {}) {
       g.add(taperedArc(pts, 0.010, seamM, 18, 8));
     }
   }
+  if(outfit==='openShirt'){
+    const white=mat(0xffefc9);
+    for(const dy of [-.095,.019,.125]){
+      const yy=torsoCenterY+dy;
+      g.add(blob(.014,.014,.009,white,0,yy,frontZ(0,yy)+.015));
+    }
+  }
   if (outfit === 'openShirt') {
-    // 戴夫头像：浅蓝衬衫敞开——胸前皮肤 V 口（扁锥倒指，朝 +Z 贴前胸）+ 两片翻领扁盒，
-    // 不加门襟扣子，因为敞开的轮廓本身就是识别点；V 口上宽下尖的锥面从领口垂到胸中。
-    const vY = collarY - 0.13;
-    const vFin = fin(0.17, 0.27, 0.055, skinM, 0, vY, frontZ(0, vY + 0.06) - 0.012, Math.PI);
-    vFin.rotation.x = -0.14;
+    // 戴夫头像：浅蓝衬衫敞开——胸前皮肤 V 口。旧扁锥贴在腹前表面上时尖端朝下
+    // 刺进肚子、底边悬空，正面读成一件铃铛裙；纵向胶囊又读成一条挂在胸前的
+    // 领带（两轮复渲实测）。现改短扁锥：锥尖朝下收进领口下方 0.16 处，宽 0.17、
+    // 高 0.20，只露领口一小三角皮肤，再加两片翻领扁盒收边，敞开轮廓仍是识别点。
+    const vY = collarY - 0.08;
+    const vFin = fin(0.17, 0.20, 0.05, skinM, 0, vY, frontZ(0, vY + 0.04) - 0.01, Math.PI);
+    vFin.rotation.x = -0.12;
     g.add(vFin);
     for (const s of [-1, 1]) {
       const lapelX = s * profile.torsoR * profile.torsoW * 0.36;
@@ -387,16 +408,21 @@ export function buildPerson(p: any = {}, opts: any = {}) {
     const neckHex = p.neckerchief ?? (typeof opts.neckerchief === 'number' ? opts.neckerchief : undefined) ?? 0xc0392b;
     const neckM = mat(neckHex, 0.7);
     const knotY = collarY - 0.03;
-    g.add(blob(0.045, 0.04, 0.03, neckM, 0, knotY, frontZ(0, knotY) + 0.014));
-    const triY = knotY - 0.105;
-    const tri = fin(0.14, 0.17, 0.05, neckM, 0, triY, frontZ(0, triY) + 0.004, Math.PI);
+    // 三角巾收小一档：旧结球加高扁锥加双翼在小图上糊成一坨红领带（班乔/戴夫帮厨
+    // 复渲实测）。原作是颈下一小三角，现三角高 0.10、翼高 0.11，结球压扁。
+    g.add(blob(0.038, 0.032, 0.026, neckM, 0, knotY, frontZ(0, knotY) + 0.012));
+    const triY = knotY - 0.075;
+    /* 三角只给下方的 fin 锥：fin 的 rz=PI 让锥底朝上、锥尖朝下，尖端收到颈下
+     * 0.10 处即停。第一轮大三角（高 0.17）读成一条大领带领口红勺；现高 0.10
+     * 且翼已收小，正面只读作颈下一小三角（班乔复渲若仍嫌红勺大，再只缩 tri）。 */
+    const tri = fin(0.10, 0.10, 0.035, neckM, 0, triY, frontZ(0, triY) + 0.004, Math.PI);
     tri.rotation.x = -0.1;
     g.add(tri);
     for (const s of [-1, 1]) {
-      const wingY = knotY - 0.09;
-      const wingX = s * 0.055;
-      const wing = mesh(new THREE.BoxGeometry(0.055, 0.17, 0.018), neckM, wingX, wingY, frontZ(wingX, wingY) + 0.006);
-      wing.rotation.z = s * -0.42;
+      const wingY = knotY - 0.06;
+      const wingX = s * 0.045;
+      const wing = mesh(new THREE.BoxGeometry(0.042, 0.11, 0.016), neckM, wingX, wingY, frontZ(wingX, wingY) + 0.006);
+      wing.rotation.z = s * -0.3;
       wing.rotation.x = -0.1;
       g.add(wing);
     }
@@ -432,6 +458,7 @@ export function buildPerson(p: any = {}, opts: any = {}) {
     const panelTopY = torsoCenterY + profile.torsoLen * 0.3;
     const panelCY = panelTopY - panelH / 2;
     const panelZ = frontZ(0, panelCY) + 0.016;
+
     // 弧面围裙：一张贴合 frontZ 表面的厚布面（参数面逐点贴表面并向后留厚），替代
     // 分段盒子与整块贴墙木板。分段盒子在列间、段间会出现箱板缝（2026-12-11 复渲
     // 截图实测艾拉围裙像红箱子）；薄参数面又会被躯干胶囊的顶点插值吞掉中段，
@@ -439,7 +466,7 @@ export function buildPerson(p: any = {}, opts: any = {}) {
     // 0.02~0.03，且背面再补一层同形面兜底，保证任意角度都不透。
     {
       const COLS = 8, ROWS = 6;
-      const aPos: number[] = [], aNor: number[] = [], aIdx: number[] = [];
+      const aPos: number[] = [], aIdx: number[] = [];
       const surf = (fx: number, fy: number): [number, number, number] => {
         const px = fx * panelW;
         const py = panelTopY - fy * panelH;
@@ -451,36 +478,36 @@ export function buildPerson(p: any = {}, opts: any = {}) {
           const fy = r / ROWS;
           const [px, py, pz] = surf(fx, fy);
           aPos.push(px, py, pz);
-          // 近似法线：指向相机方向，避开表面切向计算误差（参数面只在正面可见，
-          // 法线取 (px 方向收边, 0, 1) 足够点亮，computeVertexNormals 会被索引绕序带偏，
-          // 2026-12-11 复渲实测围裙中间透出衣身就是索引绕序与法线不一致所致）。
-          const nx = -fx * 0.6;
-          const ny = 0.15;
-          const nl = Math.hypot(nx, ny, 1);
-          aNor.push(nx / nl, ny / nl, 1 / nl);
         }
       }
       for (let r = 0; r < ROWS; r++) {
         for (let c = 0; c < COLS; c++) {
           const a0 = r * (COLS + 1) + c, b0 = a0 + 1, c0 = a0 + COLS + 1, d0 = c0 + 1;
-          aIdx.push(a0, b0, c0, b0, d0, c0);
+          aIdx.push(a0,c0,b0,b0,c0,d0);
         }
       }
       const aGeo = new THREE.BufferGeometry();
       aGeo.setAttribute('position', new THREE.Float32BufferAttribute(aPos, 3));
-      aGeo.setAttribute('normal', new THREE.Float32BufferAttribute(aNor, 3));
       aGeo.setIndex(aIdx);
+      aGeo.computeVertexNormals();
       const aMat = apronM.clone() as THREE.MeshStandardMaterial;
-      aMat.side = THREE.DoubleSide;
+      aMat.flatShading=false; aMat.side = THREE.DoubleSide;
       const cloth = mesh(aGeo, aMat);
       g.add(cloth);
-      void panelZ;
+
     }
     // 中缝不画：上一版固定 z 的浮线在肚弧上穿模显箱格，贴面细管在小尺寸渲染里
     // 仍读成井字框（2026-12-11 复渲实测）。围裙只保留布面、腰带、颈带与前袋，
     // 中缝靠布面的收边与口袋位置暗示即可，不额外加线。
     const apockY = panelCY - panelH * 0.28;
-    g.add(mesh(new THREE.BoxGeometry(panelW * 0.42, 0.1, 0.018), apronDkM, 0, apockY, panelZ + 0.02));
+    const pocketZ=frontZ(0,apockY)+.046;
+    g.add(blob(panelW*.248,.057,.015,apronDkM,0,apockY,pocketZ));
+    const edge=mat(0xffcd7e);
+    g.add(limbSegment([-.072,apockY+.028,pocketZ+.012],[.072,apockY+.028,pocketZ+.012],.008,edge));
+    for(const side of [-1,1]){
+      const x=panelW*.369*side,y=panelTopY-.031;
+      g.add(blob(.016,.016,.012,edge,x,y,frontZ(x,y)+.039));
+    }
     // 腰带：一根沿围裙面横走的弧线细管（不是整圈圆环）。旧整圈环只按胶囊截面缩放，
     // 肚子前极大时环面会嵌进腹前或在腰侧露出悬空边；改贴弧面走线后，前弧始终
     // 压在围裙面上缘，背面绕到身后看不见，不影响正面读法。
@@ -517,9 +544,9 @@ export function buildPerson(p: any = {}, opts: any = {}) {
     const arm = new THREE.Group();
     arm.name = s < 0 ? 'armL' : 'armR';
     arm.position.set(s * profile.shoulderX, shoulderY, 0);
-    const elbow: number[] = [s * 0.03, -upperLen, 0];
-    const wrist: number[] = [-s * 0.05, -(upperLen + foreLen), 0.02];
-    arm.add(limbSegment([0, 0, 0], elbow, profile.upperArmR, clothM));
+    const elbow: number[] = [s * .062, -upperLen+.016, .049];
+    const wrist: number[] = [-s*.017,-(upperLen+foreLen)+.028,.132];
+    arm.add(limbSegment([0, 0, 0], elbow, profile.upperArmR*1.074, clothM));
     arm.add(blob(profile.upperArmR * 1.02, profile.upperArmR * 1.02, profile.upperArmR * 1.02, clothM, 0, 0, 0));
     arm.add(blob(profile.upperArmR * 0.92, profile.upperArmR * 0.92, profile.upperArmR * 0.92, clothM, elbow[0], elbow[1], elbow[2]));
     // 袖口环：环轴对齐臂段方向贴在袖口收口（普通套装在肘前、长袍长袖在腕前）
@@ -544,7 +571,7 @@ export function buildPerson(p: any = {}, opts: any = {}) {
       trim.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), trimDir);
       arm.add(trim);
     }
-    arm.add(limbSegment(elbow, wrist, profile.forearmR, foreMat));
+    arm.add(limbSegment(elbow, wrist, profile.forearmR*1.095, foreMat));
     arm.add(blob(profile.forearmR * 0.92, profile.forearmR * 0.92, profile.forearmR * 0.92, skinM, wrist[0], wrist[1], wrist[2]));
     // 手：buildHand 压扁手掌 + 拇指，沿前臂方向探出腕点；右侧镜像让拇指朝内
     const foreDir = new THREE.Vector3(wrist[0] - elbow[0], wrist[1] - elbow[1], wrist[2] - elbow[2]).normalize();
@@ -577,48 +604,9 @@ export function buildPerson(p: any = {}, opts: any = {}) {
     glasses: !!opts.glasses,
     mask: opts.mask,
   });
-  headGroup.position.set(0, headCenterY, 0);
+  headGroup.scale.set(1.311,1.226,1.214);
+  headGroup.position.set(0,headCenterY,.043);
   headGroup.name = 'head'; // 姿态层按 head 名驱动微动；只命名不改组基姿与内部坐标
-  /* character.ts 既有缺陷补偿（与上同源）：短胡颌片与棒球帽帽顶钮的 blob 缩放
-   * 被后续 scale.set 覆盖成小倍率，单位球残留撑爆包围盒。按各自原半径恢复。
-   * 修 character.ts 后此补偿成为无害幂等赋值。 */
-  if (profile.facialHair === 'beardShort') {
-    headGroup.traverse((obj) => {
-      const m = obj as THREE.Mesh;
-      if (!m.isMesh || m.geometry?.type !== 'SphereGeometry') return;
-      const p = obj.position;
-      const isJaw = Math.abs(p.x) < 0.001 && p.y < -0.15 && p.y > -0.22 && p.z > 0.06;
-      if (isJaw) obj.scale.set(0.105 * profile.headW * 1.05, 0.085 * profile.headH * 0.95, 0.125 * profile.headD * 0.62);
-    });
-  }
-  if (hat === 'cap') {
-    headGroup.traverse((obj) => {
-      const m = obj as THREE.Mesh;
-      if (!m.isMesh || m.geometry?.type !== 'SphereGeometry') return;
-      // buildCap 帽顶钮位置 (0, 0.285*hh, -0.01*hd)，其 blob 原缩放 (0.03,0.02,0.03)
-      // 完好无损；真正被 dome 的 `scale.y = 1` 误伤清掉的是帽穹（位置
-      // (0, 0.155*hh, -0.01*hd)，原缩放 (0.205*hw, 0.13*hh, 0.205*hd)）。
-      // 帽穹 Y 恰与发盖顶端相近，位置判定用两者同在而帽顶钮不在的窗口区分。
-      const p = obj.position;
-      const domeY = 0.155 * profile.headH;
-      const isCapDome = Math.abs(p.x) < 0.001
-        && Math.abs(p.y - domeY) < 0.012
-        && Math.abs(p.z + 0.01 * profile.headD) < 0.012
-        && p.y > 0.1;
-      if (isCapDome) obj.scale.set(0.205 * profile.headW, 0.13 * profile.headH, 0.205 * profile.headD);
-    });
-  }
-  if (hat === 'cap' && koburaDefaultCap) {
-    // 海员帽深蓝帽檐：buildCap 的帽穹/帽檐/顶钮共用一份白色 hatMat，只把帽檐那只
-    // 圆柱网格（位置 y≈0.125*headH）换成深蓝，其余角色的显式 cap 与红色缺省色不动。
-    const sailorBrimM = mat(0x1f355e, 0.7);
-    const brimY = 0.125 * profile.headH;
-    headGroup.traverse((obj) => {
-      const m = obj as THREE.Mesh;
-      if (!m.isMesh || m.geometry?.type !== 'CylinderGeometry') return;
-      if (Math.abs(m.position.x) < 0.01 && Math.abs(m.position.y - brimY) < 0.02) m.material = sailorBrimM;
-    });
-  }
   g.add(headGroup);
 
   /* ---------- 手杖（长老）：右手外侧竖直细管自地面到手 + 顶端弯钩小球 ----------
@@ -628,19 +616,19 @@ export function buildPerson(p: any = {}, opts: any = {}) {
    * 长老显式 cane:true 路径不变；杖仍挂根组不随摆臂，理由见上两行。 */
   const showCane = !!opts.cane || (opts.profile === 'collector' && opts.cane !== false);
   if (showCane) {
-    const caneX = profile.shoulderX - 0.05 + 0.05;
+    const caneX = profile.shoulderX - .011;
     const wristWorldY = shoulderY - (upperLen + foreLen);
     const caneTopY = wristWorldY + 0.08;
     const caneM = mat(0x4a3220, 0.6);
     g.add(taperedTube(
-      [[caneX, -0.9, 0.035], [caneX, caneTopY, 0.035]],
+      [[caneX, -0.9, 0.142], [caneX, caneTopY, 0.142]],
       () => 0.0155, caneM, 8, 8,
     ));
     const hookPts: number[][] = [
-      [caneX, caneTopY, 0.035],
-      [caneX + 0.055, caneTopY + 0.03, 0.05],
-      [caneX + 0.085, caneTopY - 0.005, 0.055],
-      [caneX + 0.07, caneTopY - 0.055, 0.05],
+      [caneX, caneTopY, 0.142],
+      [caneX + 0.055, caneTopY + 0.03, 0.137],
+      [caneX + 0.085, caneTopY - 0.005, 0.138],
+      [caneX + 0.07, caneTopY - 0.055, 0.137],
     ];
     g.add(taperedTube(hookPts, (t) => THREE.MathUtils.lerp(0.015, 0.011, t), caneM, 16, 8));
     const endPt = hookPts[hookPts.length - 1];

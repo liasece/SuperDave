@@ -1,8 +1,7 @@
+import { buildSurveyBuoy } from './survey-buoy.ts';
 /**
- * reef-parts.ts — 潜水独立组件分发（珊瑚/岩石/藻类/地标四类，2026-12-11 重做）。
- *
- * 每种组件在 corals.ts / rocks.ts / algae.ts / landmarks.ts 各自独立成模
- * （签名 buildX(p, opts) → Group，原点贴地 y=0、正面朝 +Z），本文件只做
+ * 潜水独立组件分发。单件生物和地标以底部中心为原点，
+ * 岩体、后景石台和深海石拱使用固定相机。各组件由下方对应的建造器独立成模。
  * subtype → 建造器分发（与 restaurant.ts 的 buildRestPart 同构）。
  * 固有静止件（岩石/沙丘/鹿角与桌珊瑚硬骨/沉船/鲸落/船锚/石像）不再套
  * reefBreath 根组：硬质地物整块呼吸缩放是这里删掉的假动画，它们以无轨道
@@ -15,6 +14,10 @@ import { buildStaghornCoral, buildBrainCoral, buildTableCoral, buildFanCoral, bu
 import { buildRockCluster, buildRockArch, buildBoulder, buildSandDune, buildConch, buildScallop, buildStarfish } from './rocks.ts';
 import { buildKelp, buildSeagrass, buildBroadLeaf, buildTubeWorms, buildGlowAlgae } from './algae.ts';
 import { buildWreck, buildWhaleFall, buildVent, buildAnchor, buildSunkenStatue } from './landmarks.ts';
+import { buildReefGrotto } from './reef-grotto.ts';
+import { buildReefBloom, buildReefPlates } from './reef-bloom.ts';
+import { buildReefRidge } from './reef-ridge.ts';
+import { buildReefShelf } from './reef-shelf.ts';
 import { buildSlopeFar, buildSlopeMid, buildSlopeSurface, buildSlopeRock, buildTerrace, buildForegroundRock, buildCliffColumn } from './slope.ts';
 
 export const REEF_BUILDERS: Record<string, (p: any, opts?: any) => THREE.Group> = {
@@ -43,6 +46,12 @@ export const REEF_BUILDERS: Record<string, (p: any, opts?: any) => THREE.Group> 
   anchor: buildAnchor,
   statue: buildSunkenStatue,
   // 斜坡地形带（横贯整屏的带状模型，fixedFrame 条目走同一分发；拼装口径见 scene.ts）
+  shelf: buildReefShelf,
+  ridge: buildReefRidge,
+  bloom: buildReefBloom,
+  plates: buildReefPlates,
+  grotto: buildReefGrotto,
+  buoy: buildSurveyBuoy,
   slopeFar: buildSlopeFar,
   slopeMid: buildSlopeMid,
   slopeSurface: buildSlopeSurface,

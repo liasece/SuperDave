@@ -32,12 +32,12 @@ export const ANIM_FPS = 12;
  * 仍由 round(周期×fps) 回算，所以 0.5 秒行走轮在 24fps 下恰好 12 帧、
  * 每步 6 帧，左右步对称，不再出现旧 13 帧轮的 6.5 帧/步交替疏密。 */
 export const CHAR_FPS = 24;
-/** 走角色采样率的模型类别：路行走、日常行走、正面人物与潜水员。 */
-export const CHAR_KINDS: string[] = ['walk', 'casual', 'person', 'diver'];
+/** 走角色采样率的模型类别：路行走、日常行走、正面人物、潜水员与俯视背面人物。 */
+export const CHAR_KINDS: string[] = ['walk', 'casual', 'person', 'diver', 'back'];
 /** 各类别一轮目标秒数；walk/casual 的 stand 子类型在 loopSpecFor 里按待机处理。 */
 export const LOOP_TARGET_SECONDS: Record<string, number> = {
   fish: 1.2, shark: 1.4, cephalopod: 1.2, crustacean: 0.9, jelly: 2.0, seahorse: 0.7, anomalocaris: 1.2,
-  diver: 1.1, person: 2.8, walk: 0.5, casual: 0.5, boat: 2.5, scene: 3.2,
+  diver: 1.1, person: 2.8, walk: 0.5, casual: 0.5, back: 0.5, boat: 2.5, scene: 3.2,
   villagepart: 2.8, farm: 2.8, crop: 2.6, sushi: 1.6, hubpart: 2.8,
   /* 餐厅与潜水礁石独立组件无 kind 专属条目，走缺省 idle 时统一按环境节拍：
    * restpart 的灯笼/吊扇/蒸汽与 reefpart 的海草/海葵只应有克制的子组摆动。
@@ -49,6 +49,9 @@ export const LOOP_TARGET_SECONDS: Record<string, number> = {
 export const LOOP_ICON_TARGET_SECONDS: Record<string, number> = {
   spin_loop: 1.2, bob_loop: 1.6, hover_loop: 1.4, pulse_loop: 1.6, idle_loop: 1.6,
 };
+/** 横向拼接以模型的实体边缘为准，预览相机的留白不参与平铺。 */
+export const FARM_TILE_W = 10.6;
+
 /** 养鱼场背景云的轮播 tile 宽与自身速度（模型单位、单位/秒）：建造器按此宽盖三份
  * 图样（farm-backdrop.ts），poseAnim 按云自身速度算漂移并模 tile 宽
  * （scene.ts 的 farmClouds），图样周期性保证无缝。速度 0.6 单位/秒恰好与背景
@@ -67,7 +70,7 @@ export const REST_CLOUD_SPEED = 0.2;
 const LOOP_CLIP_BY_KIND = {
   fish: 'swim_loop', shark: 'swim_loop', cephalopod: 'swim_loop', diver: 'swim_loop',
   crustacean: 'scuttle_loop', jelly: 'pulse_loop', seahorse: 'flutter_loop', anomalocaris: 'swim_loop',
-  person: 'idle_loop', walk: 'walk_loop', casual: 'walk_loop', boat: 'bob_loop', scene: 'ambient_loop', villagepart: 'ambient_loop', farm: 'ambient_loop', crop: 'sway_loop',
+  person: 'idle_loop', walk: 'walk_loop', casual: 'walk_loop', back: 'walk_loop', boat: 'bob_loop', scene: 'ambient_loop', villagepart: 'ambient_loop', farm: 'ambient_loop', crop: 'sway_loop',
   sushi: 'idle_loop', hubpart: 'ambient_loop', restpart: 'ambient_loop', reefpart: 'ambient_loop', slopepart: 'ambient_loop',
 };
 const LOOP_CLIP_BY_ICON = {
@@ -113,7 +116,11 @@ export function loopSpecFor(spec: any = {}) {
   /* 正面人物的 walk 段（顾客入座/离座）不能沿用待机呼吸的 2.8 秒：
    * 以待机周期迈步会读成原地慢动作。这一段按陆地步态的 0.5 秒轮走，
    * 与侧面行走的步频一致，区别只在朝向与髋部摆动轴（见 scene.ts）。 */
-  if (kind === 'person' && subtype === 'walk') target = 0.5;
+  if (CHAR_KINDS.includes(kind) && subtype === 'walk') target = 0.5;
+  /* jump 段按起跳—滞空—落地的真实时长走（跑酷 vy=-520、g=1400，空中约
+   * 0.74 秒）：取 0.75 秒一轮。段内姿势恒定（见 scene.ts 的 jump 分支），
+   * 所以随机相位取帧与轮转一圈完全一致，不会随周期中段跳变。 */
+  if (subtype === 'jump') target = 0.75;
   const fps = CHAR_KINDS.includes(kind) ? CHAR_FPS : ANIM_FPS;
   const frames = Math.max(4, Math.round(target * fps));
   return { frames, fps, duration: frames / fps, clip, style: kind, subtype };
@@ -133,25 +140,37 @@ export function animSpecsFor(entry: any = {}) {
     /* 正面人物的 walk 段必须把 stance 写成 walk，loopSpecFor 才能据此
      * 把周期切到步态口径（0.5 秒）并让 poseAnim 用迈腿分支（见
      * loopSpecFor 中 person 且 subtype==='walk' 的特例与 scene.ts）。 */
-    if (name === 'walk' && entry.kind === 'person') one.opts.stance = 'walk';
+    if (name === 'walk') one.opts.stance = 'walk';
+    /* jump 段与 walk 同理：stance='jump' 让 loopSpecFor 切 0.75 秒周期、
+     * poseAnim 走恒定的收腿抬臂分支（角色在空中的姿态不随相位变化）。 */
+    if (name === 'jump') one.opts.stance = 'jump';
     return { ...loopSpecFor(one), name };
   });
 }
 
 /* ---------- 材质小工具 ---------- */
-/** 平涂材质口径（全局管线域 #3）：原作地形低模平涂、基本不贴纹理，深度靠雾与选色。
- *  本仓材质统一基底仍为 MeshStandardMaterial（保证与离线 GLB 导出、量化后处理同链），
- *  但默认开启逐面平坦着色 flatShading，让低模面片直接读出块面、不再依赖事后量化救块面感；
- *  确实需要球面光滑渐变的生物圆体须由调用方显式传 { flatShading: false } 并在该处注释原因。
- *  岩石类（rocks.ts/slope.ts）原本就逐面强制 flatShading=true，与此默认一致，不改行为；
- *  blob() 球体若未显式关闭会读成块面圆——这是裁定允许的低模读法，改圆体调用前先想清楚。 */
+// 同一块布料或釉料可同时用在平面和圆面上。只给连续曲面复用光滑副本，
+// 避免改动共享材质而让岩石、屋面或显式指定平涂的切面失去棱线。
+const roundedMaterials = new WeakMap<THREE.Material, THREE.MeshStandardMaterial | null>();
+const curved = new Set(['SphereGeometry', 'LatheGeometry', 'TorusGeometry', 'CapsuleGeometry', 'TubeGeometry']);
 export function mat(color: any, rough = 0.55, extra: any = {}) {
-  return new THREE.MeshStandardMaterial({
-    color, roughness: rough, metalness: 0.05,
-    flatShading: true, ...extra,
+  const paint = new THREE.MeshStandardMaterial({
+    color, roughness: rough, metalness: 0.015, flatShading: true, ...extra,
   });
+  if (extra.flatShading === undefined) roundedMaterials.set(paint, null);
+  return paint;
 }
+
 export function mesh(geo: THREE.BufferGeometry, material: THREE.Material | THREE.Material[], x = 0, y = 0, z = 0) {
+  if (material instanceof THREE.MeshStandardMaterial && curved.has(geo.type) && roundedMaterials.has(material)) {
+    let smooth = roundedMaterials.get(material);
+    if (!smooth) {
+      smooth = material.clone();
+      smooth.flatShading = false;
+      roundedMaterials.set(material, smooth);
+    }
+    material = smooth;
+  }
   const m = new THREE.Mesh(geo, material);
   m.position.set(x, y, z);
   return m;
@@ -159,7 +178,10 @@ export function mesh(geo: THREE.BufferGeometry, material: THREE.Material | THREE
 /** 拉伸球体：鱼身、头、腹的主体塑形工具（球径向缩放成纺锤）。
  * 生物圆体专用：凡是读起来该是石头的东西都不许用它凑数，改走下面的 stone()。 */
 export function blob(rx: number, ry: number, rz: number, material: THREE.Material, x = 0, y = 0, z = 0) {
-  const g = new THREE.SphereGeometry(1, 28, 20);
+  // 减少鱼眼、铆钉和花蕊的隐藏面数，把轮廓精度留给主体。
+  const size = Math.max(rx, ry, rz);
+  const width = size < .06 ? 12 : size < .19 ? 20 : 28;
+  const g = new THREE.SphereGeometry(1, width, width * .5 + 2);
   const m = mesh(g, material, x, y, z);
   m.scale.set(rx, ry, rz);
   return m;

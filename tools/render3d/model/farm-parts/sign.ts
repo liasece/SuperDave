@@ -16,12 +16,13 @@
  * 点轻摆，增量由 scene.ts 的 partDelta 注册。
  */
 import * as THREE from 'three';
+import { farmBeam } from '../finish.ts';
 import { mat, mesh, blob, stone } from '../base.ts';
 
 /* ---------- 本文件局部小工具（只服务木牌组件，不导出） ---------- */
 /** 往 parent 加一个盒体并可选绕 Z 倾斜，返回该 mesh。 */
 function box(parent: THREE.Object3D, w: number, h: number, d: number, material: THREE.Material, x: number, y: number, z: number, rz = 0) {
-  const m = mesh(new THREE.BoxGeometry(w, h, d), material, x, y, z);
+  const m = farmBeam(w, h, d, material, x, y, z);
   m.rotation.z = rz;
   parent.add(m);
   return m;
@@ -76,7 +77,7 @@ export function buildFarmSign(p: any = {}, opts: any = {}) {
   void opts; // 预留参数，本组件暂不消费
   const g = new THREE.Group();
   const wood = mat(p.wood ?? 0x8a6544, 0.72);
-  const woodDark = mat(p.woodDark ?? 0x5d3f28, 0.72);
+  const woodDark = mat(p.woodDark ?? 0x803732, 0.72);
   const boardM = mat(p.board ?? 0xe8cf9e, 0.68);
   const fishM = mat(p.fish ?? 0x4f9a94, 0.6);
   const creamM = mat(p.boardStripe ?? 0xf7ecd2, 0.6);

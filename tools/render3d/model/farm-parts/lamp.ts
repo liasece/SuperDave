@@ -7,12 +7,13 @@
  * 原点位于包围盒中心，初始姿态即 phase=0 基姿，增量由 scene.ts 注册。
  */
 import * as THREE from 'three';
+import { farmBeam } from '../finish.ts';
 import { mat, mesh, blob, stone, fin, limbSegment } from '../base.ts';
 
 /* ---------- 本文件局部小工具（只服务田间灯柱，不导出） ---------- */
 /** 往 parent 加一个盒体并可选绕 Z 倾斜，返回该 mesh。 */
 function box(parent: THREE.Object3D, w: number, h: number, d: number, material: THREE.Material, x: number, y: number, z: number, rz = 0) {
-  const m = mesh(new THREE.BoxGeometry(w, h, d), material, x, y, z);
+  const m = farmBeam(w, h, d, material, x, y, z);
   m.rotation.z = rz;
   parent.add(m);
   return m;

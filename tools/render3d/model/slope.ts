@@ -1,79 +1,46 @@
-/**
- * slope.ts — 潜水斜坡地形独立元素（远景脊 / 中景坡面 / 近景沙面 / 岩面点缀）。
- *
- * 为什么单独成文件：斜坡不是一整块背景贴图，而是原作向右下倾斜的礁坡地形，
- * 必须像桌子、窗户、远山各做一个独立模型那样分层建模，再在 scene.ts 里拼装。
- * 本文件只产出「与地形面有关」的形状，物种细节仍复用既有 reef_* 建造器，
- * 不在这里复制一遍珊瑚形态。
- *
- * 坐标口径（全仓唯一地形口径，必须与 diving.ts 的 terrainY 对齐）：
- * - 横向 x∈[-4.8,4.8] 对应固定取景整屏宽度；
- * - 纵向 y 是模型空间的高低，坡面从左高向右低；
- * - 地形面高度函数 slopeY(x) 与潜水世界 terrainY 镜像同一张礁塔石块表
- *   的两种坐标表达（块表逐项同值，改表两边同改），
- *   再线性映射到模型纵坐标。映射公式在 slopeY 里写死并附注释，改母线或踏面宽时
- *   两边必须同步改（slope-reef-scene.md 裁定的「同改同口径」），否则会出现
- *   画面里的坡和挡路的坡对不齐、鱼游进地形里的问题。
- *
- * 为什么不是一块斜板：斜板只能给直线坡，礁坡需要丘陵起伏和岩面断层。
- * 因此每层都用分段剖面（Bands）：沿 x 切成约 48 段，每段顶面取坡面高度加
- * 小幅确定性起伏，底部统一压到模型下沿，侧面挤出成有厚度的地形带。
- * 这样既能在拼装时整带平铺，又能在顶点层叠加沙波、砾石和岩块点缀。
- */
 import * as THREE from 'three';
 import { mat, mesh, blob, stone } from './base.ts';
+import { tintHeight } from './finish.ts';
+import { PLATFORMS, WORLD_W } from '../../../src/scripts/data/reef.ts';
 
-/**
- * 潜水世界地形函数的镜像实现（模型空间版本）。
- *
- * 世界 PLATFORMS 的定义在 diving.ts，是手工定点的离散礁塔石块表（有升有降、有间隙也有桥），
- * 不是母线量化链（2026-12-11 用户看原作图 01/02/07 纠正：石台是多座礁塔拼成的立体场景，
- * 不是一条往右下走的台阶）。这里逐字镜像同一张表：slopeY 取该横坐标覆盖的最浅块顶，
- * 间隙处在相邻两块顶之间线性插值（背景带体连续不断，间隙只是坡面下沉不是断崖）；
- * 再线性映射到模型纵坐标（世界 y=1680 → 模型 y=0，320px = 1 单位，与旧式一致）。
- * 改表时两边同改：块的 cx/ty/w 与 diving.ts PLATFORMS 逐项对齐，
- * 否则背景坡面会和碰撞石块脱节、鱼游进石台里。
- */
-/** 礁塔石块表镜像（[中心x, 台面顶y, 宽]，与 diving.ts PLATFORMS 逐项同值；kind 不进镜像，碰撞三者同口径）。 */
-const SLOPE_BLOCKS: Array<[number, number, number]> = [
-  [210, 340, 420], [650, 270, 460], [800, 600, 340], [1110, 390, 260],
-  [1220, 620, 400], [1590, 520, 340], [1720, 350, 220], [1950, 720, 420],
-  [2290, 640, 240], [2500, 850, 360], [2840, 760, 300], [3000, 1000, 340],
-  [3360, 1070, 280], [3670, 1220, 340],
-];
-/** 台地对外常量（保留导出名：scene.ts 的 treadFootY 还在引用，口径改为石块平均宽，不再是等宽踏面）。 */
-export const SLOPE_TREAD_W = 3840 / SLOPE_BLOCKS.length;
+/** 预览带的水平采样间隔。 */
+export const SLOPE_TREAD_W = WORLD_W / PLATFORMS.length;
 /** 台阶沿（riser）过渡半宽：离散块之间已是陡崖式跳变，这个值只作背景带体分段采样步距下限，不再插值。 */
 export const SLOPE_RISER_BLEND = 55;
 
-/** 世界横坐标的地形面（镜像 diving.ts terrainY）：同列多块取最浅顶，间隙在左右邻块顶之间线性插值。 */
+/** 预览背景按最浅台面形成连续剪影。游戏中的真实水道仍由各独立实体决定。 */
 function slopeWorldY(wx: number): number {
-  const x = THREE.MathUtils.clamp(wx, 0, 3840);
-  let best: number | null = null;
-  for (const [cx, ty, w] of SLOPE_BLOCKS) {
-    if (x >= cx - w / 2 && x <= cx + w / 2 && (best === null || ty < best)) best = ty;
+  const x = THREE.MathUtils.clamp(wx, 0, WORLD_W);
+  let left = -Infinity, right = Infinity, ly = 0, ry = 0, top = Infinity;
+  for (const { cx, ty, w } of PLATFORMS) {
+    const l = cx - w / 2, r = cx + w / 2;
+    if (r < x && r > left) { left = r; ly = ty; }
+    if (l > x && l < right) { right = l; ry = ty; }
+    if (x >= l && x <= r) top = Math.min(top, ty);
   }
-  if (best !== null) return best;
-  let left: [number, number] | null = null;
-  let right: [number, number] | null = null;
-  for (const [cx, ty, w] of SLOPE_BLOCKS) {
-    if (cx + w / 2 < x) left = [cx + w / 2, ty];
-    if (cx - w / 2 > x && right === null) right = [cx - w / 2, ty];
+  if (isFinite(top)) return top;
+  if (!isFinite(left)) return ry;
+  // 旧全景的右缘收在最后一层石桥上。保留这条轮廓，避免重建预览后最右一段出现断崖。
+  if (!isFinite(right)) {
+    for (let i = PLATFORMS.length - 1; i >= 0; i--) {
+      const p = PLATFORMS[i];
+      if (p.kind === 'ledge' && p.cx < x) return p.ty;
+    }
+    return ly;
   }
-  if (left && right) return left[1] + (right[1] - left[1]) * ((x - left[0]) / (right[0] - left[0]));
-  if (left) return left[1];
-  if (right) return right[1];
-  return 900;
+  return ly + (ry - ly) * ((x - left) / (right - left));
 }
 
 /**
- * 礁塔化坡面（模型空间版本）：多座礁塔拼成的台地轮廓——块顶水平、块间陡降或回升，
- * 与台地元素 self（buildTerrace/buildCliffColumn）叠放时同属礁塔语言，不再是单链台阶。
- * 线性映射与旧式一致：世界 y=1680 → 模型 y=0，320px = 1 单位。
+ * 单独预览时把整张地图压入 9.6 × 5.4 的正交画幅。窄水道里的最浅岩面会
+ * 突然跳到深海，按相邻采样做加权平均，让前景有连续落脚面，保留上方水域。
+ * 游戏里的碰撞仍逐块读取 PLATFORMS，不使用这条预览剪影。
  */
 export function slopeY(x: number): number {
-  const wx = THREE.MathUtils.clamp(((x + 4.8) / 9.6) * 3840, 0, 3840);
-  return (1680 - slopeWorldY(wx)) / 320;
+  const wx = ((x + 4.8) / 9.6) * WORLD_W;
+  let depth = 0;
+  for (let i = -3; i <= 3; i++) depth += (4 - Math.abs(i)) * slopeWorldY(wx + i * 52);
+  return -.84 - Math.min(1.38, depth / (16 * 1350));
 }
 
 /** 确定性 LCG：与全仓其他建造器同口径，禁止 Math.random。 */
@@ -134,6 +101,8 @@ function slopeBand(
     depth, bevelEnabled: false, steps: 1,
   });
   geo.translate(0, 0, -depth / 2);
+  tintHeight(geo, 0x715791, 0xfff8e6);
+  if (material instanceof THREE.MeshStandardMaterial || material instanceof THREE.MeshBasicMaterial) material.vertexColors = true;
   const m = mesh(geo, material);
   return m;
 }
@@ -188,10 +157,7 @@ export function buildSlopeMid(p: any = {}, opts: any = {}) {
 }
 
 /**
- * 近景沙面：玩家脚边那一层，必须与世界碰撞坡面像素级对齐。
- * 因为世界层会按 slopeY 直接裁切这层图片，所以带体顶面不能加
- * 额外 lift（lift=0），起伏也只给沙波级小幅（0.035），
- * 否则画面里的沙面会和挡路的坡面错开，看起来像鱼游进了地形。
+ * 近景沙面跟随同一条预览轮廓，贝壳与砾石可以直接用 slopeY 定位。
  * 沙波用扁球沿坡顶连排，和旧 seafloor 条带的沙波同口径，只是跟着坡走。
  */
 export function buildSlopeSurface(p: any = {}, opts: any = {}) {
@@ -309,7 +275,7 @@ export function buildForegroundRock(p: any = {}, opts: any = {}) {
   g.add(main);
   const shoulder = stone(0.55, 0.6, 0.45, darkM, -0.55, 0.35, 0.15, { seed: Math.floor(rnd() * 1000000) + 1, amp: 1.1 });
   const foot = stone(0.6, 0.4, 0.5, darkM, 0.5, 0.2, 0.1, { seed: Math.floor(rnd() * 1000000) + 1, amp: 1.0 });
-  const cap = stone(0.5, 0.35, 0.4, bodyM, 0.3, 1.55, -0.05, { seed: Math.floor(rnd() * 1000000) + 1, amp: 0.9 });
+  const cap = stone(0.5, 0.35, 0.4, bodyM, 0.25, 1.41, -0.05, { seed: Math.floor(rnd() * 1000000) + 1, amp: 0.9 });
   g.add(shoulder, foot, cap);
   return g;
 }
@@ -323,11 +289,11 @@ export function buildCliffColumn(p: any = {}, opts: any = {}) {
   const darkM = shadeMat(p.dark ?? 0x33454f, 1.0, 0.92);
   for (let i = 0; i < 4; i++) {
     const y = 0.25 + i * 0.42;
-    const s = stone(0.3 - i * 0.02 + rnd() * 0.06, 0.26, 0.28, i % 2 ? darkM : bodyM, (rnd() - 0.5) * 0.12, y, (rnd() - 0.5) * 0.1, { seed: Math.floor(rnd() * 1000000) + 1, amp: 1.0 });
+    const s = stone(0.3 - i * 0.02 + rnd() * 0.06, 0.34, 0.31, i % 2 ? darkM : bodyM, (rnd() - 0.5) * 0.12, y, (rnd() - 0.5) * 0.1, { seed: Math.floor(rnd() * 1000000) + 1, amp: 1.0 });
     g.add(s);
   }
-  // 柱顶沙帽：小平台面，正是其它礁物落脚的台面；厚 0.03 与台地件同口径（10px 裁定换算，#35）。
-  const cap = mesh(new THREE.BoxGeometry(0.62, 0.03, 0.55), new THREE.MeshBasicMaterial({ color: p.sand ?? 0xc9a86a }), 0, 1.82, 0);
-  g.add(cap);
+  // 沙面压入最后一块岩肩，柱身的随机切面也不会让顶盖悬空。
+  g.add(stone(.365,.156,.33,bodyM,0,1.67,0,{seed:15,amp:.68}));
+  g.add(stone(.34,.064,.295,mat(p.sand ?? 0xffdea0),0,1.779,0,{seed:27,amp:.56}));
   return g;
 }

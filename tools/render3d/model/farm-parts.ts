@@ -1,19 +1,9 @@
-/**
- * farm-parts.ts — 养鱼场独立组件分发（2026-12-11）。
- *
- * 九个独立组件都在 farm-parts/ 目录下各成一文件：水箱、土床、泵站、杂物堆、
- * 灯柱、远山、栅栏、路面草坪和入口木牌。每个组件都有一份清单条目、一份预览
- * 尺寸和一份 GLB。本文件只负责按照 subtype 选择建造器，不改变各组件的原点
- * 和坐标口径。全景组装仍位于 farm-backdrop.ts，它只调用三个带状建造器。
- *
- * 水箱的 depth 和全景背景的 mode 都从 opts 透传。这样清单可以为浅海、
- * 中海和深海水箱分别登记规格，而实际世界调用仍能在同一个分发入口得到
- * 正确的形制。静态带状组件依靠根组名 farmHills、farmFence 和 farmGround
- * 获得小于半个像素的循环呼吸；木牌的 signFish、水箱和土床的命名子组以及
- * 泵站、杂物堆和灯柱的子组也都会由 scene.ts 的 partDelta 驱动，因此每个
- * 单独模型都有可动节点，不会因为静态而无法通过 loop_check。
- */
+/** 农场由带状背景与独立摆件组成。整幅预览由 farm-backdrop.ts 组装，
+ *  游戏按相同的宽度锚点平铺远山、栅栏和地面。静态带不随动作循环缩放。
+ *  花丛由 floral.ts 创建，其他独立组件在 farm-parts/ 目录。 */
 import * as THREE from 'three';
+import { FARM_TILE_W } from './base.ts';
+import { buildCoastalGarden } from './floral.ts';
 import { buildFarmTank, TANK_NAMEPLATE_ANCHOR, TANK_GLASS_ANCHOR } from './farm-parts/tank.ts';
 import { buildFarmBed, BED_NAMEPLATE_ANCHOR, BED_SOIL_ANCHOR } from './farm-parts/bed.ts';
 import { buildFarmBackdrop } from './farm-backdrop.ts';
@@ -34,9 +24,11 @@ export const FARM_ANCHORS = {
   bedNameplate: BED_NAMEPLATE_ANCHOR,
   bedSoil: BED_SOIL_ANCHOR,
   signBoard: SIGN_BOARD_ANCHOR,
+  tile: { x: 0, y: 0, w: FARM_TILE_W },
 };
 
 export const FARM_BUILDERS: Record<string, (p: any, opts?: any) => THREE.Group> = {
+  garden: buildCoastalGarden,
   tank: buildFarmTank,
   bed: buildFarmBed,
   backdrop: buildFarmBackdrop,

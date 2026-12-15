@@ -1,3 +1,5 @@
+import { tiles } from './tiles.ts';
+import { windowUnit, signBoard, craftBox } from './craft.ts';
 /**
  * village-buildings.ts — 鲛人村建筑组件：居民建筑四变体（工坊/铁匠铺/村长宅/小屋）、
  * 游戏厅、村口门与村牌四个 builder，供主代理按统一契约拼入村庄场景。
@@ -300,7 +302,7 @@ export function buildVillageHut(variant: string, p: any = {}, opts: any = {}) {
   const roofLightM = mat(cfg.roofLight, 0.8, { flatShading: true });
   const roofMainM = mat(cfg.roofMain, 0.85, { flatShading: true });
   const roofDarkM = mat(cfg.roofDark, 0.85);
-  const trimM = mat(0x4a3421, 0.75);
+  const trimM = mat(0x784d45, 0.75);
   const stoneLightM = mat(0x9aa0a3, 0.95);
   const stoneDarkM = mat(0x6e7478, 0.95);
   const ropeM = mat(0xa8845c, 0.85);
@@ -359,6 +361,7 @@ export function buildVillageHut(variant: string, p: any = {}, opts: any = {}) {
     const tierM = idx === rows.length - 1 ? roofLightM : idx % 2 ? roofLightM : roofMainM;
     addBox(g, row.wB + 0.07, 0.05, row.dB + 0.07, roofDarkM, 0, cursorY + 0.026, 0); // 层间檐条
     roofTier(g, row.wB, row.dB, row.wT, row.h, tierM, 0, cursorY + row.h / 2, 0);
+    tiles(g,row.wB,row.wT,cursorY,row.h,row.dB/2,row.dB/2*row.wT/row.wB,tierM,2);
     roofTopY = cursorY + row.h;
     cursorY += row.h - 0.03;
   });
@@ -383,7 +386,15 @@ export function buildVillageHut(variant: string, p: any = {}, opts: any = {}) {
   const door = archMesh(doorW, doorH, 0.055, mat(cfg.door, 0.7));
   door.position.set(cfg.doorX, wallBottom, frontZ + 0.025);
   g.add(door);
-  const doorFrontZ = frontZ + 0.095;
+  const doorFrontZ=frontZ+.095;
+  const brass=mat(0xf4be69,.42);
+  const ringY=wallBottom+doorH*.717;
+  g.add(mesh(new THREE.TorusGeometry(.085,.015,8,22),brass,cfg.doorX,ringY,doorFrontZ+.027));
+  g.add(blob(.076,.076,.018,mat(0x82efe0,.29,{emissive:0x289995,emissiveIntensity:.3}),cfg.doorX,ringY,doorFrontZ+.021));
+  for(const yy of [.27,.479]){
+    g.add(craftBox(.16,.039,.026,brass,cfg.doorX-.184,yy,doorFrontZ+.023));
+    g.add(blob(.014,.014,.011,trimM,cfg.doorX-.14,yy,doorFrontZ+.038));
+  }
   for (const gx of [-doorW / 6, doorW / 6]) {
     addBox(g, 0.02, doorH * 0.72, 0.012, trimM, cfg.doorX + gx, wallBottom + doorH * 0.42, doorFrontZ);
   }
@@ -399,7 +410,7 @@ export function buildVillageHut(variant: string, p: any = {}, opts: any = {}) {
     if (cfg.winRound) {
       roundWindow(g, cfg.winX, 0.74, frontZ + 0.05, 0.19, trimM);
     } else {
-      rectWindow(g, cfg.winX, 0.72, frontZ + 0.045, 0.42, 0.36, trimM);
+      windowUnit(g,{x:cfg.winX,y:.718,z:frontZ+.058,w:.41,h:.34,frame:trimM,flower:true});
     }
   }
 
@@ -407,7 +418,7 @@ export function buildVillageHut(variant: string, p: any = {}, opts: any = {}) {
    * 两根短绳把 plank 吊在墙顶横梁下，绳脚钉点落在横梁高度 ------------------ */
   const signY = cfg.totalH * 0.51;
   const signW = cfg.totalW * 0.42;
-  const sign = namePlank(signW, 0.22, mat(0xe8d3a8, 0.65), trimM);
+  const sign=signBoard(signW,.22,mat(0xffce87),trimM,true,true);
   // plank 面比窗框与门楣前面再前突一截，背面不切进窗框顶角，吊挂读法才完整
   sign.position.set(0, signY, frontZ + 0.125);
   g.add(sign);

@@ -15,67 +15,6 @@ import * as THREE from 'three';
 import { mat, mesh, blob, fin, taperedTube, limbSegment } from './base.ts';
 import { buildHand, buildHeadGroup, buildTorso, darkenHex, lerp3, resolveProfile } from './character.ts';
 
-/**
- * 低冠宽檐麦秆帽（日常戴夫专用，挂到头部组上、与头组同原点）。
- *
- * 为什么不复用 character.ts 的 buildStrawHat：那套帽冠是直筒高冠
- * （CylinderGeometry(0.165, 0.19, 高 0.11)）加厚檐圆盘，实测像一只
- * 灰瓦罐扣在头顶（2026-12-11 截图），冠太高太直、檐太厚。本套按原作改走：
- *  - 帽冠低矮：Lathe 剖面自帽檐面（r 0.185）直筒收到 r 0.17，再以弧顶
- *    收成圆角穹顶，总高仅约 0.085*hh，比旧冠低约四分之一且顶圆角，
- *    不再是罐形；
- *  - 帽檐薄而微下翻：Lathe 两点翻边（r 0.30 平 → r 0.315 略下倾
- *    -0.012*hh），整檐厚 0.012*hh，半径 0.315*hw（宽檐读数），
- *    外缘略下垂，不再是厚盘；
- *  - 帽带保持：环面压在冠脚（r 0.188*hw）一圈，灰褐色，与旧帽同色。
- * 帽组原点与头组原点重合（头中心），Y 与 buildHeadGroup 内 straw
- * 帽同高（檐面 0.135*hh），与 hairStyle='short' 发盖同挂：
- * 冠脚半径 0.185*hw 压进发盖外侧（发盖放大 1.055 倍后冠脚段约
- * 0.206*hw），配合帽带环面（0.188+0.016）把发盖边缘收在帽下。
- */
-function buildWideBrimHat(profile: any, hatM: THREE.Material): THREE.Group {
-  const g = new THREE.Group();
-  const hw = profile.headW, hh = profile.headH, hd = profile.headD;
-  const brimY = 0.135 * hh;
-  const rimDrop = 0.012 * hh;
-
-  /* 帽檐：Lathe 薄片（单面外翻边）。剖面自内（冠脚 r 0.185）平展到
-   * r 0.30，再两点下翻到 r 0.315、垂 -0.012*hh；材质给 DoubleSide，
-   * 侧视下翻边读得出檐的厚度与下倾，避免旧厚盘的罐沿读数。 */
-  const brimM = hatM.clone();
-  (brimM as THREE.MeshStandardMaterial).side = THREE.DoubleSide;
-  const brim = mesh(new THREE.LatheGeometry([
-    new THREE.Vector2(0.185 * hw, brimY),
-    new THREE.Vector2(0.30 * hw, brimY),
-    new THREE.Vector2(0.315 * hw, brimY - rimDrop),
-  ], 40), brimM);
-  brim.scale.set(1, 1, hd / Math.max(hw, 1e-6)); // 前后（局部 Z）按 headD 收放，与冠脚截面成椭圆
-  g.add(brim);
-
-  /* 帽冠：Lathe 低矮圆筒 + 弧顶。直筒段 r 0.185→0.17、高约 0.045*hh，
-   * 弧顶三段收成圆角穹顶；总高约 0.085*hh，压在发盖上沿、檐面
-   * 之上留一截短冠，不再是瓦罐直壁。 */
-  const crownY = brimY;
-  const crown = mesh(new THREE.LatheGeometry([
-    new THREE.Vector2(0.185 * hw, crownY),
-    new THREE.Vector2(0.18 * hw, crownY + 0.03 * hh),
-    new THREE.Vector2(0.17 * hw, crownY + 0.055 * hh),
-    new THREE.Vector2(0.135 * hw, crownY + 0.075 * hh),
-    new THREE.Vector2(0.08 * hw, crownY + 0.088 * hh),
-    new THREE.Vector2(0.012 * hw, crownY + 0.092 * hh),
-  ], 40), hatM);
-  crown.scale.set(1, 1, hd / Math.max(hw, 1e-6));
-  g.add(crown);
-
-  /* 帽带：冠脚一圈灰褐环面（与旧 buildStrawHat 同位置同色）。 */
-  const band = mesh(new THREE.TorusGeometry(0.188 * hw, 0.016 * hh, 8, 36),
-    mat(0x6b5a48, 0.8), 0, brimY + 0.012 * hh, 0);
-  band.rotation.x = Math.PI / 2;
-  g.add(band);
-
-  return g;
-}
-
 /** 环面套在 ab 方向上（袖口环、裤脚环、腕表带共用）：环面法线对齐肢体走向才贴得住。 */
 function ringOnSegment(a: number[], b: number[], at: number[], radius: number, tube: number, material: THREE.Material) {
   const dir = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]).normalize();
@@ -124,7 +63,7 @@ export function buildCasualWalk(p: any = {}, opts: any = {}) {
   ];
 
   /* ---------- 衬衫躯干：同一色胶囊加腹前凸出，沿用档案 belly 且不收腰，宽松开襟衬衫的松垮感由此而来 ---------- */
-  const torsoG = buildTorso(profile, shirt, shirt, 'side');
+  const torsoG = buildTorso(profile,shirt,null,'side',pants,true);
   torsoG.name = 'walkTorso'; // 契约节点名：姿态层按名驱动躯干
   torsoG.position.copy(TORSO_C);
   torsoG.rotation.z = LEAN;
@@ -182,20 +121,16 @@ export function buildCasualWalk(p: any = {}, opts: any = {}) {
   buckle.rotation.z = LEAN;
   g.add(buckle);
 
-  /* ---------- 头：共用头部构建，侧面绕 Y 转 -90° 使脸朝 -X；宽边麦秆帽自制（见下方 buildWideBrimHat）。
-   * 不走 character.ts 的 buildStrawHat：那套帽冠为直筒高冠（Cylinder 高 0.11）
-   * 加厚檐盘，实测像灰瓦罐扣在头顶（2026-12-11 截图）。故以 hat='none' 建头
-   * （发盖随之出现，与主控修好的发际线截断同口径），再把低冠宽檐薄边帽组
-   * 挂到头组上（同原点、随头组一起转 -90°），位置与头壳完全对齐。 ---------- */
+  // 侧面与背面共用同一顶宽檐草帽。
   const headG = buildHeadGroup(profile, {
-    hat: 'none',
+    hat: 'straw', hatMat:mat(hatHex,.78),
     skinMat: skin,
     hairMat: mat(hairHex, 0.75),
   });
   headG.name = 'head'; // 契约节点名：姿态层按名驱动头部
-  headG.rotation.y = -Math.PI / 2;
-  headG.position.set(-0.06, 0.64, 0);
-  headG.add(buildWideBrimHat(profile, mat(hatHex, 0.85)));
+  headG.rotation.y = -Math.PI / 2+.218;
+  headG.position.set(-.094,.749,0);
+  headG.scale.set(1.258,1.198,1.23);
   g.add(headG);
 
   /* ---------- 腿：髋组 (0,-0.10,±0.12) → kneeL/kneeR（膝点）→ ankleL/ankleR（踝点）。

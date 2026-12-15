@@ -1,3 +1,4 @@
+import { softBox } from './finish.ts';
 /**
  * diver.ts — 潜水戴夫（侧面游泳，朝 -X）。与 character.ts 共用同一颗头与同一具
  * 深蓝侧面躯干：头部经 buildHeadGroup 后绕 Y 转 -PI/2，脸朝屏幕左；躯干带
@@ -57,20 +58,20 @@ function buildSideDiveMask(
    * X 中心 headC.x-0.02、宽 0.34：左缘探出脸前侧，右缘止于耳前，
    * 近侧视图里整块黄板框面完整可读。 */
   const panelC = new THREE.Vector3(headC.x - 0.02, headC.y + 0.03 * hh, headC.z + 0.205 * hd);
-  const panel = mesh(new THREE.BoxGeometry(0.34, 0.15 * hh, 0.03), frameM, panelC.x, panelC.y, panelC.z);
+  const panel = softBox(.34,.167*hh,.052,frameM,panelC.x,panelC.y,panelC.z,.025);
   panel.rotation.z = 0.03; // 沿脸侧微倾，前缘略高后缘略低，贴头部倾斜面
   g.add(panel);
 
   /* 内嵌镜片：再薄一层（厚 0.012）压在黄板外侧面（+Z），居中偏前，
    * 四周留出黄框边。半透明浅青，与黄框在近侧视图里形成清晰层级。 */
-  const lens = mesh(
-    new THREE.BoxGeometry(0.27, 0.095 * hh, 0.012),
-    lensM,
-    panelC.x - 0.015, panelC.y, panelC.z + 0.021,
-  );
-  lens.rotation.z = panel.rotation.z;
+  const lens=softBox(.263,.112*hh,.034,lensM,panelC.x-.015,panelC.y,panelC.z+.026);
+  lens.rotation.z=panel.rotation.z;
   g.add(lens);
-
+  const gleam=mat(0xeafffd,.24);
+  for(const dx of [-.082,-.036]){
+    const stripe=blob(.012,.049,.006,gleam,panelC.x+dx,panelC.y,panelC.z+.044);
+    stripe.rotation.z=-.445;g.add(stripe);
+  }
   /* 侧框前缘：切向薄板贴脸前侧（-X），从黄板前缘向面中央折回，
    * 与主板构成框的 L 形转折（前面片给 3/4 侧角、纯侧视给框厚读数）。 */
   const frontC = new THREE.Vector3(headC.x - 0.19 * hd, headC.y + 0.03 * hh, headC.z + 0.115 * hd);
@@ -198,12 +199,16 @@ export function buildDiver(p: any = {}, opts: any = {}) {
   });
   head.rotation.y = -Math.PI / 2;
   head.position.set(-0.3, 0.4, 0);
+  head.scale.setScalar(1.145);
   g.add(head);
-  g.add(buildSideDiveMask(head.position, profile, {
+  const mask=buildSideDiveMask(new THREE.Vector3(),profile,{
     frame: mat(0xf7c948, 0.45),
-    lens: mat(0xbfe6f2, 0.15, { transparent: true, opacity: 0.82 }),
-    strap: mat(0x6b7c88, 0.7),
-  }));
+    lens: mat(0x31bcdf,.24,{metalness:.17}),
+    strap:mat(0x4b738a,.7),
+  });
+  mask.position.copy(head.position);
+  mask.scale.copy(head.scale);
+  g.add(mask);
 
   // 颈柱衔接：躯干轴顶端向前偏移处接头组，柱体沿躯干轴贴住领口与头底。
   const neckTop = onTorso(profile.torsoLen / 2 + profile.torsoR * 0.55, 0.02, 0);

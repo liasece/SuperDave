@@ -11,6 +11,9 @@
  *   vGlow0…（辉光组/辉光球脉冲）、vPearl（珍珠本体脉冲缩放）。其余节点一律不命名。
  */
 import * as THREE from 'three';
+import { crateBox, ropeCoil } from './craft.ts';
+import { buildReefBloom } from './reef-bloom.ts';
+import { horizon, tintHeight } from './finish.ts';
 import { mat, mesh, blob, stone, fin, finFan, taperedTube, latheMesh, limbSegment } from './base.ts';
 
 /* ---------- 确定性随机与共用小件 ---------- */
@@ -120,14 +123,14 @@ export function buildVillageBackdrop(p: any = {}, opts: any = {}) {
   const rnd = makeRng(opts.seed, 11);
   const g = new THREE.Group();
   const wallFar = p.wallFar ?? 0x2b6572;   // 最远层：亮 teal，示意洞深处透光
-  const wallMid = p.wallMid ?? 0x1d4d5f;
-  const wallDeep = p.wallDeep ?? 0x14384a;
-  const rockDark = mat(p.rockDark ?? 0x1b2f38, 0.95);
-  const rockDark2 = mat(p.rockDark2 ?? 0x223a42, 0.95);
+  const wallMid = p.wallMid ?? 0x226581;
+  const wallDeep = p.wallDeep ?? 0x224263;
+  const rockDark = mat(p.rockDark ?? 0x25385f, 0.95);
+  const rockDark2 = mat(p.rockDark2 ?? 0x365578, 0.95);
 
   // 三层水色洞壁面：最远层整幅平面打底（亮），中/近两层用上缘波浪轮廓的挤出墙面
   // 叠在前方，波浪边避免三层之间出现笔直分界线。整体压得比前景建筑暗一阶。
-  const farPlane = mesh(new THREE.PlaneGeometry(10, 5.6), mat(wallFar, 0.95), 0, 0, -3.4);
+  const farPlane = horizon(10,[[-2.8,0x232857],[-.45,wallFar],[1.52,0x28a4bb],[2.8,0x514c99]],-3.4);
   g.add(farPlane);
   // 洞深透光晕：最远层中央偏上的一团淡光（半透明），作中间亮口的来源，压在钟乳之后
   const glowMat = mat(0x9fd8dd, 0.4, { transparent: true, opacity: 0.32, emissive: 0x5fb6c4, emissiveIntensity: 0.5 });
@@ -142,8 +145,9 @@ export function buildVillageBackdrop(p: any = {}, opts: any = {}) {
     shape.closePath();
     const m = mesh(
       new THREE.ExtrudeGeometry(shape, { depth: 0.06, bevelEnabled: false, curveSegments: 6 }),
-      mat(color, 0.95), 0, 0, z,
+      mat(0xffffff,.93,{vertexColors:true}), 0, 0, z,
     );
+    tintHeight(m.geometry,0x2d285d,color);
     g.add(m);
     return m;
   };
@@ -316,9 +320,9 @@ export function buildVillageBackdrop(p: any = {}, opts: any = {}) {
 export function buildVillageGround(p: any = {}, opts: any = {}) {
   const rnd = makeRng(opts.seed, 23);
   const g = new THREE.Group();
-  const sandLight = mat(p.sandLight ?? 0xdcc08c, 0.9);
-  const sandMid = mat(p.sandMid ?? 0x9a8663, 0.9);
-  const sandDark = mat(p.sandDark ?? 0x66573f, 0.95);
+  const sandLight = mat(p.sandLight ?? 0xffdd9b, 0.9);
+  const sandMid = mat(p.sandMid ?? 0xc19772, 0.9);
+  const sandDark = mat(p.sandDark ?? 0x725464, 0.95);
   const trimM = mat(0x3d362a, 0.95);
   const ph1 = rnd() * 6.28, ph2 = rnd() * 6.28;
   // 顶边波浪线（主沙体与上层浅沙带共用同一相位，只是浅沙带下沉一截）
@@ -452,14 +456,12 @@ export function buildVillageProp(kind: string, p: any = {}, opts: any = {}) {
   const seedBase: Record<string, number> = { coral: 37, kelp: 41, barrel: 43, crates: 47, clam: 53, rocks: 59 };
   const rnd = makeRng(opts.seed, seedBase[kind] ?? 59);
   const g = new THREE.Group();
-  const rockM = mat(p.rock ?? 0x5d6d66, 0.9);
-  const rockM2 = mat(0x4d5d57, 0.95);
+  const rockM = mat(p.rock ?? 0x436b83, .83);
+  const rockM2 = mat(0x3f516b, .88);
 
   if (kind === 'kelp') {
-    // 整丛包进 kelp0 组（组原点在根部）：根球 + 三叶扇开 + 叶面中肋，见 kelpClump。
-    const leafM = mat(p.kelp ?? 0x2f8560, 0.65);
-    const ribM = mat(0x1f6b48, 0.7);
-    const clump = kelpClump(rnd, leafM, ribM, 0.95);
+    const clump = buildReefBloom({stem:'#123e64',branch:new THREE.Color(p.kelp ?? 0x19a789).getStyle(),tip:'#bce96e'},{variant:2});
+    clump.scale.set(.58,.76,.68);
     clump.name = 'kelp0';
     g.add(clump);
     // 点缀：根侧两颗小贝壳粒
@@ -469,19 +471,16 @@ export function buildVillageProp(kind: string, p: any = {}, opts: any = {}) {
   }
 
   if (kind === 'coral') {
-    // 基座：礁石基三团叠成小丘；主体两种珊瑚形并置：粉鹿角分枝（左）+ 橙扇珊瑚 finFan（右）
+    // 基座：礁石基三团叠成小丘；主体两种珊瑚形并置：左侧粉鹿角，右侧橙色海扇
     g.add(stone(0.34, 0.15, 0.26, rockM, -0.08, 0.08, 0));
     g.add(stone(0.24, 0.11, 0.2, rockM2, 0.22, 0.06, 0.1));
     g.add(stone(0.18, 0.09, 0.16, rockM, 0.3, 0.13, -0.08));
     const antlerM = mat(p.antler ?? 0xe87a9a, 0.6);
     antlerCoral(g, -0.16, 0.12, 0.02, 0.5, antlerM, -0.14);
-    // 扇珊瑚：finFan 原生朝 +X，用 rz≈80° 立起、微微外倾；根部三根 limbSegment 支撑节
-    const fanM = mat(p.fan ?? 0xf2a65a, 0.65);
-    const fanX = 0.18, fanY = 0.16;
-    for (const [tx2] of [[0.06], [0.18], [0.3]] as Array<[number]>) {
-      g.add(limbSegment([fanX - 0.1, 0.08, 0.02], [tx2, fanY + 0.1, 0.06], 0.02, fanM));
-    }
-    const fan = finFan(0.34, 0.44, 0.035, fanM, fanX, fanY, 0.05, Math.PI / 2 - 0.22, 'round');
+    const fan = buildReefBloom({stem:'#923e75',branch:new THREE.Color(p.fan ?? 0xff964b).getStyle(),tip:'#ffec9a'},{variant:1});
+    fan.scale.setScalar(.49);
+    fan.rotation.z=-.32;
+    fan.position.set(.12,.147,.042);
     g.add(fan);
     // 点缀：基座前缘两粒小螺壳与一枝短芽
     g.add(blob(0.05, 0.032, 0.028, mat(0xf2e3c6, 0.5), -0.32, 0.04, 0.16));
@@ -491,9 +490,9 @@ export function buildVillageProp(kind: string, p: any = {}, opts: any = {}) {
 
   if (kind === 'barrel') {
     // lathe 木桶身（中段饱满）+ 两道深色箍环 + 桶盖盘 + 提绳半环；竖条示意板缝
-    const woodM = mat(p.wood ?? 0x9a6b40, 0.72);
+    const woodM = mat(p.wood ?? 0xc17940, 0.72);
     const woodDarkM = mat(0x7a522e, 0.78);
-    const hoopM = mat(p.hoop ?? 0x3c332a, 0.55);
+    const hoopM = mat(p.hoop ?? 0x344358, 0.55);
     const body = latheMesh(
       [[0.02, 0.0], [0.2, 0.0], [0.255, 0.09], [0.285, 0.27], [0.27, 0.46], [0.225, 0.6], [0.21, 0.66]],
       woodM, 28,
@@ -503,6 +502,7 @@ export function buildVillageProp(kind: string, p: any = {}, opts: any = {}) {
       const hoop = mesh(new THREE.TorusGeometry(hr, 0.021, 8, 32), hoopM, 0, hy, 0);
       hoop.rotation.x = Math.PI / 2;
       g.add(hoop);
+      for (const a of [-1,-.48,0,.48,1]) g.add(blob(.012,.012,.012,mat(0xffc067),Math.sin(a)*(hr+.018),hy,Math.cos(a)*(hr+.018)));
     }
     // 板缝：前半周 4 条细管沿桶身饱满弧面贴走（点列半径跟 lathe 外轮廓，梢端缩进上下箍环）
     for (const a of [-1.0, -0.35, 0.35, 1.0]) {
@@ -528,54 +528,38 @@ export function buildVillageProp(kind: string, p: any = {}, opts: any = {}) {
 
   if (kind === 'crates') {
     // 三只木箱错位叠置：大箱打底、两小箱一上叠一旁放，朝向微转；每箱正面十字条 + 四角钉点
-    const stripM = mat(0x8a5f36, 0.75);
-    const nailM = mat(0x3c332a, 0.5);
-    const makeCrate = (w: number, h: number, d: number, woodM: THREE.Material) => {
-      const c = new THREE.Group();
-      c.add(mesh(new THREE.BoxGeometry(w, h, d), woodM, 0, 0, 0));
-      for (const a of [Math.PI / 4, -Math.PI / 4]) {
-        const bar = mesh(new THREE.BoxGeometry(w * 1.28, h * 0.17, 0.022), stripM, 0, 0, d / 2 + 0.012);
-        bar.rotation.z = a;
-        c.add(bar);
-      }
-      // 边框条：正面四边压一条框线，和十字条一起收成箱面
-      const fz = d / 2 + 0.01;
-      c.add(mesh(new THREE.BoxGeometry(w * 0.96, h * 0.1, 0.018), stripM, 0, h * 0.47, fz));
-      c.add(mesh(new THREE.BoxGeometry(w * 0.96, h * 0.1, 0.018), stripM, 0, -h * 0.47, fz));
-      for (const nx of [-1, 1]) for (const ny of [-1, 1]) {
-        c.add(blob(0.022, 0.022, 0.014, nailM, nx * w * 0.42, ny * h * 0.42, d / 2 + 0.026));
-      }
-      return c;
-    };
-    const big = makeCrate(0.54, 0.48, 0.46, mat(p.wood ?? 0xb08355, 0.72));
-    big.position.set(-0.14, 0.24, -0.04);
-    big.rotation.y = 0.1;
-    g.add(big);
-    const topSmall = makeCrate(0.34, 0.3, 0.32, mat(0xa1764a, 0.72));
-    topSmall.position.set(-0.2, 0.63, -0.02);
-    topSmall.rotation.y = 0.38;
-    g.add(topSmall);
-    const sideSmall = makeCrate(0.32, 0.3, 0.3, mat(0x8f6a42, 0.72));
-    sideSmall.position.set(0.3, 0.15, 0.1);
-    sideSmall.rotation.y = -0.28;
-    g.add(sideSmall);
-    // 点缀：箱前地面一小卷绳圈
-    const coil = mesh(new THREE.TorusGeometry(0.09, 0.028, 8, 24), mat(0xa8845c, 0.85), 0.18, 0.03, 0.3);
-    coil.rotation.x = Math.PI / 2;
-    g.add(coil);
+    const crate = crateBox(g,-.14,0,-.045,.52,{wood:p.wood ?? 0xe1a362,edge:0x9d5438,ry:.12});
+    const badge = mat(0xffe3a8);
+    crate.add(blob(.115,.079,.013,badge,0,.246,.226));
+    crate.add(blob(.058,.032,.012,mat(0x29868c),-.016,.246,.238));
+    crate.add(finFan(.057,.073,.018,mat(0x29868c),.025,.246,.238));
+    crateBox(g,-.19,.51,-.04,.334,{wood:0xeac079,edge:0x995433,ry:.31});
+    crateBox(g,.307,0,.089,.323,{wood:0xe89752,edge:0x924637,ry:-.28});
+    ropeCoil(g,.198,.021,.318,.097);
     return g;
   }
 
   if (kind === 'clam') {
     // 开合蚌：下壳 lathe 半碗 + 上壳同形翻扣在铰链组内张开约 35°；
     // 壳面放射棱细管沿壳面铺设；内衬柔粉面；珍珠 vPearl + 辉光 vGlow0。
-    const shellM = mat(p.shell ?? 0xb8c4c0, 0.5);
-    const shellRibM = mat(0x8fa39c, 0.55);
+    const shellM = mat(p.shell ?? 0xa5ace6, .36);
+    const shellRibM = mat(0x578eca, .48);
     const shellProfile: Array<[number, number]> = [
       [0.02, 0.03], [0.2, 0.05], [0.34, 0.14], [0.4, 0.26],
       [0.365, 0.27], [0.26, 0.165], [0.1, 0.105],
     ];
-    const lower = latheMesh(shellProfile, shellM, 36);
+    function valve() {
+      const m = latheMesh(shellProfile,shellM,54);
+      const pos=m.geometry.getAttribute('position');
+      for(let i=0;i<pos.count;i++){
+        const x=pos.getX(i),z=pos.getZ(i),r=Math.hypot(x,z);
+        const crest=Math.cos(Math.atan2(z,x)*9)*r;
+        pos.setXYZ(i,x*(1+.16*crest),pos.getY(i)+.083*crest,z*(1+.16*crest));
+      }
+      m.geometry.computeVertexNormals();
+      return m;
+    }
+    const lower = valve();
     lower.scale.set(1, 1, 0.82);
     g.add(lower);
     // 下壳放射棱：自碗底中心沿碗面弧线向外铺到缘口（前半周 5 条）
@@ -594,9 +578,9 @@ export function buildVillageProp(kind: string, p: any = {}, opts: any = {}) {
     // 组原点在后缘铰链线上，绕 X 负向转 35° 把前缘抬起张开。
     const hinge = new THREE.Group();
     hinge.position.set(0, 0.26, -0.31);
-    hinge.rotation.x = -0.62;
+    hinge.rotation.x = -.85;
     g.add(hinge);
-    const upper = latheMesh(shellProfile, shellM, 36);
+    const upper = valve();
     upper.rotation.x = Math.PI;
     upper.scale.set(1, 1, 0.82);
     upper.position.set(0, 0.27, 0.3);
@@ -614,12 +598,12 @@ export function buildVillageProp(kind: string, p: any = {}, opts: any = {}) {
       g.add(knuckle);
     }
     // 珍珠本体（vPearl）+ 辉光球（vGlow0）：同心放置，分别供脉冲缩放
-    const pearl = blob(0.11, 0.11, 0.11,
-      mat(p.pearl ?? 0xf7f1e3, 0.22, { emissive: 0xffe9c9, emissiveIntensity: 0.35 }), 0, 0.24, 0.06);
+    const pearl = blob(.123,.123,.123,
+      mat(p.pearl ?? 0xf7f1e3, 0.22, { emissive: 0xffe9c9, emissiveIntensity: 0.35 }), 0, .315, .064);
     pearl.name = 'vPearl';
     g.add(pearl);
     const halo = blob(0.19, 0.19, 0.19,
-      mat(0xffe9c9, 0.15, { transparent: true, opacity: 0.22, emissive: 0xffdfae, emissiveIntensity: 0.6 }), 0, 0.24, 0.06);
+      mat(0xffe9c9, 0.15, { transparent: true, opacity: 0.22, emissive: 0xffdfae, emissiveIntensity: 0.6 }), 0, .315, .064);
     halo.name = 'vGlow0';
     g.add(halo);
     // 点缀：蚌前两粒小砾

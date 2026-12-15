@@ -118,7 +118,7 @@ export function buildWalk(p: any = {}, opts: any = {}) {
   };
 
   /* ---------- 躯干：档案胶囊 + 腹前凸出（侧面凸出朝 -X），整组按 LEAN 前倾 ---------- */
-  const torso = buildTorso(profile, clothM, null, 'side');
+  const torso = buildTorso(profile,clothM,null,'side',chef?mat(pantsHex):undefined);
   torso.name = 'walkTorso'; // 契约节点名：姿态层按名驱动躯干
   torso.position.copy(torsoC);
   torso.rotation.z = LEAN;
@@ -154,8 +154,9 @@ export function buildWalk(p: any = {}, opts: any = {}) {
     maskStrapMat: darkM,
   });
   head.name = 'head'; // 契约节点名：姿态层按名驱动头部
-  head.position.set(-0.07, 0.66, 0);
-  head.rotation.y = -Math.PI / 2;
+  head.position.set(-.101,.748,0);
+  head.scale.set(1.24,1.18,1.199);
+  head.rotation.y = -Math.PI/2+.245;
   g.add(head);
 
   /* ---------- 红小三角巾（chef）：颈前扁锥尖朝下 + 结一枚，贴在领口前缘 ---------- */

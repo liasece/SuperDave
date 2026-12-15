@@ -4,12 +4,9 @@
  * 沙丘 buildSandDune、海螺 buildConch、扇贝 buildScallop、海星 buildStarfish。
  * 约定：原点在底部中心贴地（y=0），上为 +Y，正面朝 +Z，名义尺寸约 1 单位。
  * 全部随机走确定性 LCG（opts.seed，缺省 7），禁止 Math.random。
- *
- * 2026-12-11 全面审计整改（scene 部分）：深海玄武岩 variant 2 只有六棱柱簇、
- * 比同组浅海岩小一个数量级，现仅在该变体内补向内倾碎块、顶面藤壶小锥与苔藓扁斑；
- * 主簇六柱与倒伏碎段的尺寸/落点、variant 0/1 的布局与藤壶点位全部不动。
  */
 import * as THREE from 'three';
+import { tintHeight } from './finish.ts';
 import { mat, mesh, blob, taperedTube, latheMesh, stone } from './base.ts';
 
 /* ---------- 确定性随机与岩块扰动 ---------- */
@@ -109,7 +106,11 @@ export function buildRockCluster(p: any = {}, opts: any = {}) {
       [0.13, 0.30, -0.22, -0.26],
     ];
     cols.forEach(([r, h, x, z], i) => {
-      const c = mesh(new THREE.CylinderGeometry(r * 0.88, r, h, 6), i % 2 ? darkM : bodyM, x, h / 2 - 0.03, z);
+      const c = latheMesh([[.001,0],[r,0],[r*.93,h*.57],[r*.91,h*.91],[r*.74,h],[.001,h]],
+        mat(0xffffff,.86,{vertexColors:true,flatShading:true}),6);
+      c.position.set(x,-.03,z);
+      const top = (i%2 ? darkM : bodyM).color.clone().lerp(new THREE.Color(0x638cba),.64);
+      tintHeight(c.geometry,0x231f46,top);
       c.rotation.set((rnd() - 0.5) * 0.1, rnd() * Math.PI, (rnd() - 0.5) * 0.1);
       c.scale.z = 0.82;
       g.add(c);
@@ -142,7 +143,7 @@ export function buildRockCluster(p: any = {}, opts: any = {}) {
       g.add(mesh(new THREE.ConeGeometry(br, bh, 8), barnM, cx + dx, ch - 0.03 + bh / 2 - 0.012, cz + dz));
     }
     // 苔藓扁斑：三枚低饱和绿扁球半埋贴在柱身前侧岩面，只露一层色斑不鼓包
-    const mossM = mat(p.moss ?? 0x4a6b4a, 0.85);
+    const mossM = mat(p.moss ?? 0x318b84, 0.85);
     const mossSpots: [number, number, number, number, number, number][] = [
       // x, y, z, rx, ry, rz 前面半高
       [0.17, 0.45, 0.2, 0.08, 0.055, 0.02],
@@ -154,6 +155,12 @@ export function buildRockCluster(p: any = {}, opts: any = {}) {
       m.rotation.z = [0.3, -0.2, 0.15][i];
       g.add(m);
     });
+    for(const [x,h,z] of [[.19,.16,.276],[-.32,.206,.248],[.135,.245,.265]]) {
+      const crystal = mesh(new THREE.OctahedronGeometry(1),mat(0x43e3ea,.33,{emissive:0x22a1d5,emissiveIntensity:.32}),x,h*.65,z);
+      crystal.scale.set(.05,h,.054);
+      crystal.rotation.z = -x*1.35;
+      g.add(crystal);
+    }
     return groundGroup(g);
   }
 
@@ -163,10 +170,10 @@ export function buildRockCluster(p: any = {}, opts: any = {}) {
   // 簇生布局：主岩居中，大小岩左右前后咬合；variant 1 纵向拉长（ry 放大）成柱坯
   const layout: [number, number, number, number, number, boolean][] = tall
     ? [
-        [0.24, 0.52, 0.27, -0.02, 0.23, false],
-        [0.20, 0.40, -0.28, 0.04, 0.20, false],
-        [0.18, 0.33, 0.30, -0.06, 0.18, true],
-        [0.16, 0.24, -0.05, 0.22, 0.16, true],
+        [0.24, 0.52, 0.23, -.02, .017, false],
+        [0.20, 0.40, 0.20, -0.28, 0.04, false],
+        [0.18, 0.33, 0.18, 0.30, -0.06, true],
+        [0.16, 0.24, 0.16, -0.05, 0.22, true],
       ]
     : [
         [0.34, 0.30, 0.24, -0.02, 0.28, false],
@@ -215,12 +222,12 @@ export function buildRockArch(p: any = {}, opts: any = {}) {
 
   for (const s of [-1, 1]) {
     // 柱身下段粗、上段略向拱心收，两块纵长岩叠出柱体
-    const lower = rock(0.20, 0.30, 0.22, bodyM, rnd, 0.22);
+    const lower = rock(0.215, 0.35, 0.23, bodyM, rnd, 0.22);
     lower.position.set(s * 0.34, lower.userData.halfLow * 0.86, 0);
     g.add(lower);
-    const upper = rock(0.17, 0.26, 0.20, bodyM, rnd, 0.22);
-    upper.position.set(s * 0.31, 0.62, 0);
-    upper.rotation.z = s * 0.08;
+    const upper = rock(0.20, 0.30, 0.20, bodyM, rnd, 0.22);
+    upper.position.set(s * .31, .54, 0);
+    upper.rotation.z = s * .32;
     g.add(upper);
     // 柱脚碎岩：前后各一，咬住柱根固定视觉重心
     const footF = rock(0.15, 0.10, 0.12, darkM, rnd, 0.3, 0);
@@ -234,10 +241,20 @@ export function buildRockArch(p: any = {}, opts: any = {}) {
     barnacleOnFront(g, [upper], accentM, s * 0.30, 0.62, 0.026, 0.5, 0.17);
   }
   // 横梁：长形棱岩横放，两端搭在柱顶，梁下缘压进柱身上段咬合
-  const beam = rock(0.55, 0.16, 0.22, bodyM, rnd, 0.18);
+  const beam = rock(0.55, 0.218, 0.22, bodyM, rnd, 0.18);
   beam.position.set(0, 0.78, 0);
   beam.rotation.set(0, 0.06, 0.02);
   g.add(beam);
+  for(const side of [-1,1]){
+    const ledge = rock(.18,.11,.16,darkM,rnd,.18);
+    ledge.position.set(side*.43,.48,.043);
+    g.add(ledge);
+    for (let i=0;i<4;i++) {
+      const leaf = blob(.035,.093,.04,mat(i%2 ? 0x4abd96 : 0x259385),side*(.42+i*.027),.626,.037);
+      leaf.rotation.z = side*(.7-i*.38);
+      g.add(leaf);
+    }
+  }
   barnacleOnTop(g, [beam], accentM, -0.18, 0.12, 0.03, 0.3, 0.90);
   barnacleOnTop(g, [beam], accentM, 0.22, 0.14, 0.026, 0.4, 0.88);
   return groundGroup(g);
@@ -297,26 +314,19 @@ export function buildSandDune(p: any = {}, opts: any = {}) {
   dune.scale.set(1, 1, 0.62);
   g.add(dune);
 
-  // 波纹脊：在原点附近先弯成浅弧细管，再整体压扁摆放，脊线随丘面高度起伏
-  const ripples: [number, number, number, number][] = [
-    // z 位置, 表面高, 长度缩放, 偏航
-    [0.27, 0.165, 0.78, 0.05],
-    [0.12, 0.255, 0.95, -0.03],
-    [-0.05, 0.27, 1.0, 0.02],
-    [-0.20, 0.21, 0.82, -0.06],
-  ];
-  for (const [z, y, sx, ry] of ripples) {
-    const tube = taperedTube(
-      [[-0.44, 0, 0], [-0.22, 0.014, 0.028], [0, 0.02, 0.04], [0.22, 0.014, 0.028], [0.44, 0, 0]],
-      (t) => 0.004 + 0.02 * Math.pow(Math.sin(Math.PI * t), 0.8),
-      rippleM, 24, 8,
-    );
-    tube.scale.set(sx, 0.55, 1.25);
-    tube.position.set(0, y, z);
-    tube.rotation.y = ry;
-    g.add(tube);
+  // 沿丘体母线反查高度，弧形砂纹的两端与中央都埋入表面。
+  for (const z of [.245, .12, -.04, -.205]) {
+    const path = Array.from({ length: 13 }, (_, i) => {
+      const x = (i - 6) * .067 * (1 - Math.abs(z));
+      const depth = z + .022 * Math.cos(x * 9);
+      const radius = Math.hypot(x, depth / .62);
+      let k = 4;
+      while (k < profile.length - 1 && radius < profile[k][0]) k++;
+      const [a, b] = profile[k - 1], [c, d] = profile[k];
+      return [x, b + (d - b) * (radius - a) / (c - a), depth];
+    });
+    g.add(taperedTube(path, t => .002 + .012 * Math.sin(t * Math.PI), rippleM, 24, 6));
   }
-
   // 边缘砾石：沿椭圆丘脚随机（确定性）散布小扁岩，压住丘体与海底的交界
   for (let i = 0; i < 9; i++) {
     const a = rnd() * Math.PI * 2;
@@ -336,97 +346,74 @@ export function buildSandDune(p: any = {}, opts: any = {}) {
  * 螺肩顶部再钉 3 枚小尖瘤，整体下沉贴地。
  */
 export function buildConch(p: any = {}, opts: any = {}) {
-  const g = new THREE.Group(); // 外层只定整体偏航，不参与细节坐标
+  const g = new THREE.Group();
   const tilt = new THREE.Group();
-  tilt.rotation.y = -0.3;
+  tilt.rotation.set(-.11, -.336, -.25);
+  tilt.position.y = .358;
   g.add(tilt);
-  makeRnd(opts); // 保留 seed 接口一致性（本模型形态固定，不取随机）
-
-  const shellM = mat(p.body ?? 0xe6c9a8, 0.5);
-  const darkM = mat(p.dark ?? 0x4a2c22, 0.6);
-  const lipM = mat(p.accent ?? 0xf3d9c8, 0.45);
-
-  // 螺身回转体：轴向由螺塔尖（-0.48）到体端（0.5），尾端先收尖再膨胀
-  const profile: [number, number][] = [
-    [0.02, -0.48], [0.10, -0.44], [0.16, -0.36], [0.20, -0.26],
-    [0.24, -0.14], [0.28, 0.0], [0.32, 0.14], [0.33, 0.26],
-    [0.28, 0.38], [0.18, 0.46], [0.06, 0.5],
-  ];
-  const shell = latheMesh(profile, shellM, 36);
-  shell.rotation.z = -Math.PI / 2; // 回转轴由 Y 转到 X，体端指向 +X
-  shell.position.set(0, 0.30, 0);
+  const lipM = mat(p.accent ?? 0xf39875, .44);
+  const ivory = mat(0xffefce,.55);
+  const shadow = new THREE.Color(p.dark ?? 0x8e5346).lerp(new THREE.Color(0x64264e), .7);
+  const shell = mesh(tintHeight(new THREE.SphereGeometry(1,36,20),p.accent ?? 0xee9366,
+    p.body ?? 0xffe9c1),mat(0xffffff,.49,{vertexColors:true}),.201,0,0);
+  shell.scale.set(.343,.331,.339);
   tilt.add(shell);
 
-  // 螺塔环箍：三道浅色环随螺塔收窄套在轴上，做出层叠螺纹感
-  const ringAt = (x: number, r: number, m: THREE.Material, tube = 0.016) => {
-    const t = mesh(new THREE.TorusGeometry(r, tube, 10, 36), m, x, 0.30, 0);
-    t.rotation.y = Math.PI / 2;
-    tilt.add(t);
-  };
-  ringAt(-0.30, 0.185, lipM);
-  ringAt(-0.18, 0.228, lipM);
-  ringAt(-0.06, 0.268, lipM);
-  // 体螺层生长纹：两道深色细环勾出体端螺纹走向
-  ringAt(0.10, 0.322, darkM, 0.010);
-  ringAt(0.24, 0.328, darkM, 0.010);
-
-  // 螺肩尖瘤：沿顶部肩线三枚小锥，尖朝螺塔方向收束
-  const knobAt = (x: number, y: number) => {
-    const k = mesh(new THREE.ConeGeometry(0.038, 0.10, 8), shellM, x, y, 0.02);
-    k.rotation.z = 0.5;
-    tilt.add(k);
-  };
-  knobAt(-0.04, 0.575);
-  knobAt(0.10, 0.615);
-  knobAt(0.24, 0.575);
-
-  // 螺口：深色内盘凹进体端前侧，唇缘椭圆环围口，整体朝前下方敞开
-  const ap = new THREE.Group();
-  ap.position.set(0.17, 0.31, 0.24);
-  ap.rotation.set(-0.55, 0.15, 0.15);
-  ap.add(blob(0.15, 0.23, 0.045, darkM, 0, 0, -0.015));
-  const lip = mesh(new THREE.TorusGeometry(0.19, 0.042, 10, 28), lipM, 0, 0, 0.012);
-  lip.scale.set(0.85, 1.2, 1);
-  ap.add(lip);
-  tilt.add(ap);
+  // 壳塔沿螺旋线变粗。末圈转向镜头，外唇翻到开口前面，内侧露出深色釉面。
+  const core = latheMesh([[.004,-.6],[.055,-.526],[.121,-.389],[.194,-.204],[.27,.006],[.288,.18],[.001,.208]],lipM,28);
+  core.rotation.z = -Math.PI/2;
+  tilt.add(core);
+  const coil: number[][] = [];
+  for(let i=0;i<=112;i++){
+    const t=i/112, a=t*Math.PI*8.81, r=.014+.215*t;
+    coil.push([-.579+.783*t, r*Math.sin(a),r*Math.cos(a)]);
+  }
+  tilt.add(taperedTube(coil,t=>.023+t*.119,ivory,126,12));
+  tilt.add(taperedTube(coil.map(([x,y,z])=>[x,y*1.54,z*1.54]),t=>.004+.013*t,lipM,139,8));
+  for (let i=0;i<7;i++){
+    const t=i/6, a=.23+2.89*t;
+    const y=Math.sin(a), z=Math.cos(a);
+    tilt.add(taperedTube([[.188,.273*y,.28*z],[.177,.329*y,.341*z],[.111,.394*y,.396*z]],
+      v=>.057*(1-v**1.5)+.002,ivory,9,8));
+  }
+  const aperture=new THREE.Group();
+  aperture.position.set(.348,-.014,.262);
+  aperture.rotation.set(.078,.538,-.24);
+  aperture.add(blob(.17,.262,.072,mat(shadow,.53)));
+  aperture.add(blob(.088,.169,.024,mat(0x742d48),-.022,.016,.054));
+  for(const [r,tube,z,m] of [[.194,.044,.009,ivory],[.159,.018,.044,lipM]] as const){
+    const lip=mesh(new THREE.TorusGeometry(r,tube,9,34),m,0,0,z);
+    lip.scale.set(.889,1.317,1);aperture.add(lip);
+  }
+  tilt.add(aperture);
   return groundGroup(g);
 }
 
 /* ---------- 6. 扇贝：双扇面对合张开 ---------- */
 /**
- * 扇形薄片由 Extrude 成型（铰链端窄、扇缘宽圆），两阀绕铰链轴
- * （X 向、位于前端底部）相对张开约 25°；扇面放射肋由细管从铰链
- * 向扇缘发散 5 根，两侧各配一枚铰链耳翼与中间铰链块。
+ * 贝壳用同一张曲面生成放射纹路和扇形边缘，铰链保留在局部原点。
  */
-function scallopValve(material: THREE.Material, ribM: THREE.Material) {
-  const vg = new THREE.Group();
-  // 扇面轮廓：下端收窄成铰链口，上缘以两段二次曲线围成圆润扇缘
-  const shape = new THREE.Shape();
-  shape.moveTo(-0.07, -0.03);
-  shape.quadraticCurveTo(-0.52, 0.10, -0.50, 0.28);
-  shape.quadraticCurveTo(-0.30, 0.55, 0, 0.56);
-  shape.quadraticCurveTo(0.30, 0.55, 0.50, 0.28);
-  shape.quadraticCurveTo(0.52, 0.10, 0.07, -0.03);
-  shape.quadraticCurveTo(0, -0.06, -0.07, -0.03);
-  const geo = new THREE.ExtrudeGeometry(shape, {
-    depth: 0.035, bevelEnabled: true, bevelSize: 0.018, bevelThickness: 0.015, bevelSegments: 1, curveSegments: 20,
-  });
-  geo.translate(0, 0, -0.0175);
-  vg.add(mesh(geo, material));
-
-  // 放射肋：5 根细管自铰链点向扇缘发散，管径向缘端微收
-  for (const deg of [-55, -28, 0, 28, 55]) {
-    const a = (deg * Math.PI) / 180;
-    const ex = Math.sin(a) * 0.44;
-    const ey = Math.cos(a) * 0.44 + 0.03;
-    const rib = taperedTube(
-      [[0, 0.03, 0.04], [ex * 0.55, ey * 0.55, 0.048], [ex, ey, 0.04]],
-      (t) => 0.02 * (1 - t * 0.45),
-      ribM, 12, 6,
-    );
-    vg.add(rib);
+function scallopValve(material: THREE.MeshStandardMaterial, ribM: THREE.MeshStandardMaterial) {
+  const vertices: number[] = [], colors: number[] = [], indices: number[] = [];
+  const steps=54;
+  for(let k=0;k<=9;k++) for(let j=0;j<=steps;j++){
+    const t=k/9, a=2.35*(j/steps-.5), crest=.5-.5*Math.cos(Math.PI*j/3);
+    const r=t*(.505+.043*crest);
+    const z=.156*Math.sin(t*Math.PI*.94)*(1-.207*a*a)+.045*crest*t;
+    vertices.push(Math.sin(a)*r,Math.cos(a)*r,z);
+    const color = ribM.color.clone().lerp(material.color,.38+.49*crest).lerp(new THREE.Color(0xffefd6),t**3*.92);
+    colors.push(color.r,color.g,color.b);
+    if (k && j) {
+      const p=k*(steps+1)+j;
+      indices.push(p-steps-2,p-steps-1,p-1,p-1,p-steps-1,p);
+    }
   }
-  return vg;
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
+  geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  return mesh(geo,mat(0xffffff,.43,{vertexColors:true,side:THREE.DoubleSide,flatShading:false}));
 }
 
 export function buildScallop(p: any = {}, opts: any = {}) {
@@ -439,7 +426,7 @@ export function buildScallop(p: any = {}, opts: any = {}) {
   // 外层组压在铰链上并整体后仰，让扇贝卧放在沙面、铰链端朝前
   const base = new THREE.Group();
   base.position.set(0, 0.04, 0.20);
-  base.rotation.x = -1.05;
+  base.rotation.x = -.91;
   g.add(base);
 
   // 两阀局部转角之差即张开角：前阀近直立、后阀后仰 25°
@@ -448,7 +435,8 @@ export function buildScallop(p: any = {}, opts: any = {}) {
   lower.position.z = 0.015;
   base.add(lower);
   const upper = scallopValve(innerM, ribM);
-  upper.rotation.x = 0.26;
+  upper.rotation.x = .18;
+  upper.rotation.y = Math.PI;
   upper.position.z = -0.015;
   base.add(upper);
 
@@ -470,7 +458,8 @@ export function buildScallop(p: any = {}, opts: any = {}) {
  */
 export function buildStarfish(p: any = {}, opts: any = {}) {
   const g = new THREE.Group();
-  g.rotation.set(0.03, 0.35, 0.05);
+  // 海星附在朝向相机的斜岩上，侧视时也能看全五条腕。
+  g.rotation.set(1.04, 0.22, 0.16);
   makeRnd(opts); // 保留 seed 接口一致性（本模型形态固定，不取随机）
   const bodyM = mat(p.body ?? 0xe07b39, 0.65);
   const dotM = mat(p.accent ?? 0xf2e3c6, 0.6);

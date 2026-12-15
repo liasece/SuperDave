@@ -7,6 +7,7 @@
  */
 import * as THREE from 'three';
 import { mat, mesh, blob, stone, fin, finFan, taperedTube, latheMesh, limbSegment, FARM_CLOUD_TILE_W, FARM_CLOUD_SPEED, REST_CLOUD_TILE_W, REST_CLOUD_SPEED } from './base.ts';
+import { horizon, softBox, tintHeight } from './finish.ts';
 import { buildRestaurant } from './restaurant.ts';
 import { buildReefPart } from './reef-parts.ts';
 import { buildSlopePart } from './slope-parts.ts';
@@ -16,12 +17,10 @@ import { buildKelp2 } from './crops/kelp2.ts';
 import { buildSeagrape } from './crops/seagrape.ts';
 import { buildCoralCrop } from './crops/coral.ts';
 
-/** 小船：船体 + 甲板棚 + 桅。
- * 色板以原作图08为准（#298/#489/#491）：红褐船身 0x9e4a32、黄顶棚 0xf2b32c、
- * 橙白救生圈橙 0xf07d26；旧棕体/红棱顶/红白单圈已按此淘汰，palette 入参仍可覆盖。 */
+/** 船体和救生圈保留暖色，窗玻璃和水线借用海面反光色。 */
 export function buildBoat(p: any = {}, opts?: any) {
   const g = new THREE.Group();
-  const hull = mat(p.hull ?? 0x9e4a32, 0.7);
+  const hull = mat(p.hull ?? 0xe16b4e, .7, {vertexColors:true});
   const deck = mat(p.deck ?? 0xd9b98a, 0.7);
   const white = mat(0xf4efe4, 0.6);
   // 船体：Extrude 侧面轮廓——左端尖船头、右端方艉、底缘上收的龙骨弧，挤出深度成船宽；
@@ -38,6 +37,8 @@ export function buildBoat(p: any = {}, opts?: any) {
     new THREE.ExtrudeGeometry(hullShape, { depth: 0.84, bevelEnabled: true, bevelSize: 0.055, bevelThickness: 0.045, bevelSegments: 2, curveSegments: 16 }),
     hull, 0, 0, -0.42,
   );
+  // 弧底处过渡到冷色的吃水线，甲板反射暖光，保留船体原有的红褐色。
+  tintHeight(hullBody.geometry, 0x844f87, 0xffdec2);
   g.add(hullBody);
   // 甲板：贴着船体顶缘的薄板，船头端削尖、艉端与船体齐平，上表面 y≈0.5
   const deckShape = new THREE.Shape();
@@ -55,10 +56,10 @@ export function buildBoat(p: any = {}, opts?: any) {
   // 棚屋：比例收小，底缘坐进甲板（顶面 y≈0.96），占船长约四分之一
   const cabinX = 0.55, cabinW = 0.82, cabinH = 0.48, cabinD = 0.68;
   const cabinBaseY = 0.48;
-  g.add(mesh(new THREE.BoxGeometry(cabinW, cabinH, cabinD), white, cabinX, cabinBaseY + cabinH / 2, 0));
+  g.add(softBox(cabinW, cabinH, cabinD, white, cabinX, cabinBaseY + cabinH / 2, 0, .055));
   // 驾驶舱玻璃（#306）：黄顶棚下整面深蓝玻璃带，正面大窗 + 朝船头侧窗框，玻璃面收进棚壁只留光面
   const winM = mat(0x22303f, 0.35);
-  const glassM = mat(0x2c5f7c, 0.18, { metalness: 0.35 });
+  const glassM = mat(0x21869c, 0.24, { metalness: 0.22 });
   g.add(mesh(new THREE.BoxGeometry(0.56, 0.26, 0.02), glassM, cabinX - 0.02, cabinBaseY + 0.3, cabinD / 2 + 0.012));
   g.add(mesh(new THREE.BoxGeometry(0.02, 0.26, 0.42), glassM, cabinX - cabinW / 2 - 0.012, cabinBaseY + 0.3, 0));
   // 舷窗：朝相机侧面一块深色方窗（玻璃带下沿保留，引出舱面层次），位置让开救生圈（窗在左、圈靠右缘）
@@ -69,23 +70,27 @@ export function buildBoat(p: any = {}, opts?: any) {
   g.add(mesh(new THREE.BoxGeometry(0.04, 0.13, 0.15), white, cabinX - cabinW / 2 - 0.012, cabinBaseY + 0.3, 0.02));
   g.add(mesh(new THREE.BoxGeometry(0.045, 0.09, 0.11), winM, cabinX - cabinW / 2 - 0.014, cabinBaseY + 0.3, 0.02));
   g.add(blob(0.025, 0.025, 0.025, mat(0x8a7a5a, 0.35), cabinX - cabinW / 2 - 0.045, cabinBaseY + 0.2, 0.11));
-  // 屋顶：三角棱 Extrude，坡面朝前后（山墙朝船头/船艉），底宽比棚屋各多 6cm 檐口、底缘咬进棚顶 2cm 贴合
-  // 黄顶棚（#298）：原作图08为黄色顶棚，旧红棱顶 0xc0392b 已淘汰；palette.roof 仍可覆盖
-  const roofShape = new THREE.Shape();
-  roofShape.moveTo(-cabinW / 2 - 0.06, 0);
-  roofShape.lineTo(cabinW / 2 + 0.06, 0);
-  roofShape.lineTo(0, 0.24);
-  roofShape.closePath();
-  const roofM = mat(p.roof ?? 0xf2b32c, 0.7);
-  g.add(mesh(
-    new THREE.ExtrudeGeometry(roofShape, { depth: cabinD + 0.08, bevelEnabled: true, bevelSize: 0.02, bevelThickness: 0.02, bevelSegments: 1 }),
-    roofM,
-    cabinX, cabinBaseY + cabinH - 0.02, -(cabinD + 0.08) / 2,
-  ));
-  // 屋檐滴水条：两道坡面下缘各一条深色压边，沿 Z 方向收住黄顶棚口轮廓（配色随黄顶改为深黄褐）
-  const dripM = mat(0x8a6a1e, 0.7);
-  for (const sx of [-1, 1]) {
-    g.add(mesh(new THREE.BoxGeometry(0.06, 0.035, cabinD + 0.16), dripM, cabinX + sx * (cabinW / 2 + 0.07), cabinBaseY + cabinH - 0.015, 0));
+  // 拱棚跨出驾驶舱，带卷边的遮阳布沿两舷略下垂。
+  const canvas = mat(p.roof ?? 0xffb533, .63), cream = mat(0xffedb6, .72);
+  const canopyY = cabinBaseY + cabinH;
+  g.add(softBox(1.08, .13, .94, canvas, cabinX, canopyY + .065, 0, .057));
+  for (let i = -3; i <= 3; i++) {
+    const x = cabinX + .15 * i;
+    g.add(softBox(.15, .055, .94, i % 2 ? canvas : cream, x, canopyY + .12, 0, .022));
+    for (const z of [-.458, .458]) {
+      g.add(blob(.078, .084, .036, i % 2 ? canvas : cream, x, canopyY + .01, z));
+    }
+  }
+  // 灯串顺着绳索的垂度落位，顶端固定在桅杆和棚顶。
+  const halyard = new THREE.QuadraticBezierCurve3(
+    new THREE.Vector3(-.75, 1.72, -.25), new THREE.Vector3(.21, 1.12, -.25), new THREE.Vector3(1.04, canopyY + .1, -.25),
+  );
+  g.add(mesh(new THREE.TubeGeometry(halyard, 18, .013, 6, false), winM));
+  const pennants = [mat(0xff6a5b), cream, mat(0x31c7bc)];
+  for (let i = 1; i <= 7; i++) {
+    const a = halyard.getPoint(i / 8);
+    const cloth = fin(.15, .156, .025, pennants[i % 3], a.x, a.y - .075, a.z, Math.PI - .17);
+    g.add(cloth);
   }
   // 桅 + 三角小旗：桅根坐进甲板，旗向艉侧（右）飘，旗面用 Extrude 小三角带厚度
   g.add(mesh(new THREE.CylinderGeometry(0.04, 0.055, 1.42, 10), deck, -0.75, 1.16, 0));
@@ -115,24 +120,24 @@ export function buildBoat(p: any = {}, opts?: any) {
   flagG.add(stripe2);
   g.add(flagG);
   // 桅横杆（吊臂）：自桅身向艉侧伸出的横杆，杆端垂一根短绳，绳下挂小钩
-  const boom = mesh(new THREE.CylinderGeometry(0.022, 0.03, 0.72, 8), deck, -0.42, 1.32, 0);
+  const boom = mesh(new THREE.CylinderGeometry(0.022, 0.03, 0.72, 8), deck, -0.42, 1.60, 0);
   boom.rotation.z = Math.PI / 2 - 0.22;
   g.add(boom);
   const ropeM = mat(0x6b543a, 0.8);
-  g.add(mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.2, 6), ropeM, -0.1, 1.27, 0));
-  const hook = mesh(new THREE.TorusGeometry(0.045, 0.014, 8, 16, Math.PI * 1.35), mat(0x555f6a, 0.4), -0.1, 1.02, 0);
+  g.add(mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.2, 6), ropeM, -0.1, 1.43, 0));
+  const hook = mesh(new THREE.TorusGeometry(0.045, 0.014, 8, 16, Math.PI * 1.35), mat(0x555f6a, 0.4), -0.1, 1.31, 0);
   hook.rotation.z = Math.PI * 0.85;
   g.add(hook);
   // 救生圈三只（#489/#304）：橙白四段环，两只挂棚屋朝相机侧面（右缘与左缘），
   // 第三只挂船头栏立柱朝向相机一侧——首见位回到艇上，不再唯一起在岸屋墙上；
   // 橙改 0xf07d26（旧红白单圈的红源随顶棚改黄后已失效，此处独立落橙色，不再借顶棚色）
-  const ringOrangeM = mat(0xf07d26, 0.6);
+  const ringOrangeM = mat(0xff6037, 0.6);
   const addLifeRing = (rx: number, ry: number, rz: number) => {
     g.add(mesh(new THREE.TorusGeometry(0.13, 0.045, 10, 24), white, rx, ry, rz));
     for (let i = 0; i < 4; i++) {
       const a = i * Math.PI / 2 + Math.PI / 4;
-      const patch = mesh(new THREE.BoxGeometry(0.085, 0.1, 0.098), ringOrangeM, rx + Math.cos(a) * 0.13, ry + Math.sin(a) * 0.13, rz);
-      patch.rotation.z = a - Math.PI / 2;
+      const patch = mesh(new THREE.TorusGeometry(.13, .047, 8, 6, .76), ringOrangeM, rx, ry, rz);
+      patch.rotation.z = a - .38;
       g.add(patch);
     }
   };
@@ -143,8 +148,8 @@ export function buildBoat(p: any = {}, opts?: any) {
   addLifeRing(-1.02, 0.66, 0.44);
   // 甲板栏杆（#305）：朝相机侧纵向一排之外，船头横向绕栏补到船头尖端——
   // 船头段从 x=-1.32 向尖端 -1.58 交错两根立柱并以横杆绕头收口，艉侧不再续栏（跳板区留口）
-  const railM = mat(0x6b4a2f, 0.65);
-  const railZ = 0.44, railTopY = 0.8, deckTopY = 0.5;
+  const railM = mat(0x825842, 0.65);
+  const railZ = 0.405, railTopY = 0.76, deckTopY = 0.5;
   for (let i = 0; i < 8; i++) {
     const px = -1.32 + i * 0.39;
     g.add(mesh(new THREE.CylinderGeometry(0.018, 0.022, railTopY - deckTopY, 8), railM, px, (railTopY + deckTopY) / 2, railZ));
@@ -214,8 +219,24 @@ export function buildBoat(p: any = {}, opts?: any) {
   g.add(mesh(new THREE.BoxGeometry(2.6, 0.07, 0.02), mat(0xf4efe4, 0.65), 0.05, 0.26, 0.475));
   g.add(mesh(new THREE.BoxGeometry(2.45, 0.16, 0.02), mat(0x7c3324, 0.7), 0.08, 0.08, 0.475));
   // 船名「Nodens 68」（#490）：船头舷侧白板上以像素 rect 拼字（5×7 点阵，
-  // 不引外部字体；字格 0.055 宽、0.062 高，Nodens 空格 68 共八格横排于板面）
-  g.add(mesh(new THREE.BoxGeometry(0.72, 0.17, 0.025), white, -1.0, 0.17, 0.478));
+  // 不引外部字体；字宽按九格船名和两侧留白确定，字面略高于铭牌）
+  g.add(mesh(new THREE.BoxGeometry(1.32, 0.20, 0.025), white, -.69, .145, .486));
+  const rim = mat(0x203342, .44);
+  for (let i = 0; i < 4; i++) {
+    const x = .21 + i * .32;
+    g.add(mesh(new THREE.TorusGeometry(.073,.016,6,18), rim, x,.133,.491));
+    g.add(mesh(new THREE.CircleGeometry(.064,18), glassM, x,.133,.49));
+    g.add(blob(.025,.009,.005,white,x-.019,.166,.495));
+  }
+  for (let i = 0; i < 21; i++) g.add(blob(.012,.012,.008,deck,-1.29+i*.132,-.05,.481));
+  g.add(mesh(new THREE.BoxGeometry(2.45,.032,.965), mat(0xffb338), .02,-.127,0));
+  // 桅灯与前后舷灯用自发光材质，夜色中仍保留暖色。
+  const lamp = new THREE.MeshBasicMaterial({color:0xffe591});
+  for (const x of [.33,.55,.77]) {
+    g.add(mesh(new THREE.BoxGeometry(.17,.168,.026),lamp,x,.79,.373));
+    g.add(mesh(new THREE.BoxGeometry(.17,.018,.028),rim,x,.82,.39));
+  }
+  g.add(blob(.051,.059,.055,lamp,-.71,1.897,.02));
   const namePxM = mat(0x22303f, 0.6);
   // 5 列 × 7 行点阵字模（行自上而下，'1' 为亮点）：N o d e n s (空) 6 8
   const NAME_FONT: Record<string, string[]> = {
@@ -230,21 +251,21 @@ export function buildBoat(p: any = {}, opts?: any) {
     '8': ['01110', '10001', '10001', '01110', '10001', '10001', '01110'],
   };
   const nameText = 'Nodens 68';
-  const cellW = 0.026, cellH = 0.02, glyphPitch = cellW * 6.2;
+  const cellW = 0.021, cellH = 0.02, glyphPitch = cellW * 6.2;
   const nameTotalW = glyphPitch * nameText.length;
-  const nameX0 = -1.0 - nameTotalW / 2 + cellW / 2;
-  const nameY0 = 0.17 + (cellH * 7) / 2 - cellH / 2;
+  const nameX0 = -.68 - nameTotalW / 2 + cellW / 2;
+  const nameY0 = .145 + (cellH * 7) / 2 - cellH / 2;
   for (let gi = 0; gi < nameText.length; gi++) {
     const rows = NAME_FONT[nameText[gi]] || NAME_FONT[' '];
     for (let r = 0; r < 7; r++) {
       for (let c = 0; c < 5; c++) {
         if (rows[r][c] !== '1') continue;
         g.add(mesh(
-          new THREE.BoxGeometry(cellW * 0.82, cellH * 0.82, 0.012),
+          new THREE.BoxGeometry(cellW * 1.01, cellH * 1.01, 0.012),
           namePxM,
           nameX0 + gi * glyphPitch + c * cellW,
           nameY0 - r * cellH,
-          0.495,
+          0.507,
         ));
       }
     }
@@ -252,7 +273,7 @@ export function buildBoat(p: any = {}, opts?: any) {
   // 艇上两人（#300）：出航候命站位——白发红衫老人立船头甲板整装备箱旁，
   // 黑衣潜水员戴潜水镜立桅与棚屋之间（整理装备姿，微俯身）；两人同艇同色板，
   // 昼夜两艇共用同一 buildBoat，故一处补齐两处同时到位，均不挂命名动画节点故不摆动。
-  const skinM = mat(0xf0c8a0, 0.6);
+  const skinM = mat(0xffc397, 0.6);
   const addAwaitFigure = (fx: number, fz: number, shirtColor: number, opts2: { whiteHair?: boolean; goggles?: boolean; lean?: number }) => {
     const fig = new THREE.Group();
     const shirtM = mat(shirtColor, 0.7);
@@ -267,20 +288,29 @@ export function buildBoat(p: any = {}, opts?: any) {
     const torso = new THREE.Group();
     torso.position.set(0, footY + 0.34, 0);
     torso.rotation.z = -(opts2.lean || 0);
-    torso.add(mesh(new THREE.BoxGeometry(0.16, 0.3, 0.2), shirtM, 0, 0.15, 0));
+    torso.add(blob(.123, .18, .135, shirtM, 0, .146, 0));
     // 双臂：老人双臂自然下垂，潜水员双臂前伸至腰前（整理胸前装备）
     const armFwd = opts2.goggles ? 0.16 : 0.03;
     for (const az of [-0.14, 0.14]) {
-      const arm = mesh(new THREE.BoxGeometry(0.06, 0.3, 0.06), shirtM, armFwd, 0.02, az);
+      const arm = mesh(new THREE.CapsuleGeometry(.039, .21, 4, 10), shirtM, armFwd, .104, az);
       arm.rotation.z = opts2.goggles ? -0.9 : -0.12;
       torso.add(arm);
     }
     // 头 + 发/镜：白发老人头顶白发块，潜水员额前深色潜水镜横带
-    torso.add(blob(0.085, 0.1, 0.085, skinM, 0, 0.42, 0));
+    torso.add(blob(.11, .12, .102, skinM, 0, .405, 0));
+    torso.add(blob(.036,.029,.032,skinM,-.079,.417,.017));
+    torso.add(blob(.015,.018,.012,winM,-.044,.437,.076));
+    torso.add(blob(.035,.04,.018,skinM,.04,.412,.081));
+    torso.add(blob(.063,.145,.028,shirtM,.033,.151,.103));
+    torso.add(blob(.039,.049,.047,skinM,armFwd-(opts2.goggles ? .123 : .018),opts2.goggles ? .011 : -.035,.14));
     if (opts2.whiteHair) {
+      torso.add(blob(.078,.052,.085,white,-.032,.36,0));
+      torso.add(mesh(new THREE.BoxGeometry(.13,.018,.025),white,0,.198,.119));
       torso.add(blob(0.09, 0.06, 0.09, mat(0xf4f4f4, 0.8), 0.01, 0.5, 0));
       fig.add(torso);
     } else {
+      torso.add(blob(.098,.088,.096,rim,.026,.463,-.006));
+      torso.add(blob(.045,.035,.014,glassM,-.063,.452,.093));
       torso.add(mesh(new THREE.BoxGeometry(0.1, 0.05, 0.19), mat(0x10222e, 0.35), -0.04, 0.45, 0));
       fig.add(torso);
     }
@@ -311,18 +341,6 @@ export function buildScene(mode: string, p: any = {}, opts: any = {}) {
     state = (state * 1664525 + 1013904223) >>> 0;
     return state / 4294967296;
   };
-  const box = (w, h, d, material, x, y, z = 0, rz = 0) => {
-    const m = mesh(new THREE.BoxGeometry(w, h, d), material, x, y, z);
-    m.rotation.z = rz;
-    g.add(m);
-    return m;
-  };
-  const rock = (x, y, s, material, rz = 0) => {
-    const m = stone(s, s * (0.55 + rnd() * 0.3), s * 0.8, material, x, y, (rnd() - 0.5) * 0.4, { seed: Math.floor(rnd() * 1000000) });
-    m.rotation.z = rz + (rnd() - 0.5) * 0.5;
-    g.add(m);
-    return m;
-  };
   const backdropPlane = (w, h, color, x, y, z = -3.2, rough = 0.95) => {
     const m = mesh(new THREE.PlaneGeometry(w, h), mat(color, rough), x, y, z);
     m.name = 'scene-backdrop';
@@ -343,26 +361,23 @@ export function buildScene(mode: string, p: any = {}, opts: any = {}) {
     const part = buildReefPart(subtype, palette || {}, opts || {});
     const n = placedSeq++;
     part.traverse((o) => { if (o.name && isAnimName(o.name)) o.name = o.name.replace(/\d*$/, '') + n; });
-    part.position.set(x, y, z);
+    part.position.set(x, y + part.position.y * s, z);
     part.scale.setScalar(s);
     part.rotation.y = ry;
     g.add(part);
     return part;
   };
   /** 斜坡带拼装：地形带本身已带整屏坐标（x∈[-4.8,4.8]），这里只决定 z 图层与色调，
-   *  绝不缩放或改形——缩放会让坡面与 diving.ts 的 terrainY 对不齐。
+   *  独立预览使用同一条压缩后的轮廓，游戏世界单独使用实体礁台。
    *  命名子组（reefBreath）必须全树唯一，多个带拼同屏时逐件加后缀。 */
   const placedSlope = (subtype: string, z: number, palette?: any, opts?: any) => {
     const part = buildSlopePart(subtype, palette || {}, opts || {});
     const n = placedSeq++;
     part.traverse((o) => { if (o.name && /^reefBreath\d*$/.test(o.name)) o.name = o.name + n; });
-    part.position.set(0, 0, z);
+    part.position.set(0, subtype === 'slopeFar' ? .52 : subtype === 'slopeMid' ? .2 : 0, z);
     g.add(part);
     return part;
   };
-  /** 世界横坐标 → 模型横坐标：潜水世界 x∈[0,3840] 线性映射到 x∈[-4.8,4.8]，
-   *  供沿坡面摆放珊瑚/地标时取脚点高度，与 slope.ts 的 slopeY 同一坡面。 */
-  const slopeModelX = (worldX: number) => -4.8 + (9.6 * worldX) / 3840;
   /** 台地三件套摆放：台地/前景岩/崖柱是自由站立元素（原点在底部中心），
    *  与坡带整带不同，这里按踏面排布给 x/z/scale 并让底座坐进坡面 0.08，
    *  自己仍是一个独立模型件——这正是原作纵深的来源：平台站着崖壁、
@@ -371,17 +386,16 @@ export function buildScene(mode: string, p: any = {}, opts: any = {}) {
     const part = buildSlopePart(subtype, palette || {}, opts || {});
     const n = placedSeq++;
     part.traverse((o) => { if (o.name && /^reefBreath\d*$/.test(o.name)) o.name = o.name + n; });
-    part.position.set(x, y, z);
+    part.position.set(x, y + part.position.y * s, z);
     part.scale.setScalar(s);
     part.rotation.y = ry;
     g.add(part);
     return part;
   };
-  /** 台地阶梯落点：踏面宽度 420px（模型 = 9.6*420/3840 = 1.05），脚点取踏面顶 slopeY(中心)+0.02，
-   *  台地件宽约 1.9*scale，scale 0.55 恰好填满一个踏面——台地就站在自己的踏面上。 */
-  const TREAD_W_PX = 420;
-  const treadModelX = (k: number) => slopeModelX(Math.min((k + 0.5) * TREAD_W_PX, 3840));
-  const treadFootY = (k: number) => slopeY(treadModelX(k)) + 0.02;
+  // 九个景深参照点横跨整个预览画面，地图宽度和游泳路线的调整不再改变构图。
+  const treadModelX = (k: number) => -4.8 + (k+.5) * 9.6/9;
+  const treadFootY = (k: number) => slopeY(treadModelX(k)) - .085;
+
 
   /** 深海层位着色：按深度把全彩独立模型统一染深（遍历克隆材质后改色），
    *  发光件（带 emissive）保留发光色——与潜水世界层调用 ReefInstance 时的深海染法同口径。 */
@@ -390,7 +404,7 @@ export function buildScene(mode: string, p: any = {}, opts: any = {}) {
     root.traverse((o: any) => {
       if (!o.isMesh || !o.material) return;
       const src = Array.isArray(o.material) ? o.material[0] : o.material;
-      if (!src || src.emissiveIntensity > 0.05) return;
+      if (!src || (src.emissive?.getHex() && src.emissiveIntensity > 0.05)) return;
       const m2 = src.clone();
       m2.color.lerp(c, k);
       o.material = m2;
@@ -413,7 +427,7 @@ export function buildScene(mode: string, p: any = {}, opts: any = {}) {
       const surfN = placedSeq++;
       surf.traverse((o) => { if (o.name && /^reefBreath\d*$/.test(o.name)) o.name = 'reefBreath' + surfN; });
       stripSlope.add(surf);
-      stripSlope.scale.set(1, 0.11, 1);
+      stripSlope.scale.set(1, .18, 1);
       stripSlope.position.set(0, 0.12, 0.35);
       g.add(stripSlope);
     }
@@ -428,7 +442,7 @@ export function buildScene(mode: string, p: any = {}, opts: any = {}) {
     const stripSeed = () => Math.floor(rnd() * 1000000) + 1;
     for (let x = -3.9; x <= 3.9; x += 0.42) {
       // 脚点跟随斜坡（与上方条带同一次纵向压扁换算），而非贴水平线
-      const lift = (slopeY(x) * 0.11 + 0.12) + 0.02;
+      const lift = (slopeY(x) * .18 + 0.12) + 0.02;
       if (rnd() > 0.4) placed('rock', x, lift - 0.06, 0.3 + rnd() * 0.3, 0.14 + rnd() * 0.1, (rnd() - 0.5) * 0.6, { body: 0x6e6252, dark: 0x4a4034, accent: 0xf2e3c6 }, { seed: stripSeed(), variant: 0 });
       if (rnd() > 0.65) placed('dune', x + 0.22, lift - 0.07, 0.48, 0.26 + rnd() * 0.16, (rnd() - 0.5) * 0.4, { body: 0xd9c08a, dark: 0xb9a06e }, { seed: stripSeed() });
       if (rnd() > 0.5) placed(rnd() > 0.45 ? 'seagrass' : 'kelp', x + (rnd() - 0.5) * 0.2, lift + 0.02, 0.55 + rnd() * 0.2, 0.12 + rnd() * 0.08, (rnd() - 0.5) * 0.8, { body: 0x3e9a6a, dark: 0x2a6b45, accent: 0x9db45c }, { seed: stripSeed() });
@@ -439,13 +453,13 @@ export function buildScene(mode: string, p: any = {}, opts: any = {}) {
       if (rnd() > 0.85) placed('starfish', x, lift + 0.02, 0.68, 0.14, rnd() * 0.8, { body: 0xe8836b, accent: 0xf2a65a, dark: 0xb96a44 }, { seed: stripSeed() });
       if (rnd() > 0.88) placed('conch', x + 0.1, lift + 0.01, 0.6, 0.16, rnd() * 0.8, { body: 0xe6c9a8, dark: 0xc9a06e, accent: 0xd98a5f }, { seed: stripSeed() });
     }
-    placed('starfish', -2.35, slopeY(-2.35) * 0.11 + 0.14, 0.74, 0.18, 0.4, { body: 0xe8836b, accent: 0xf2a65a, dark: 0xb96a44 }, { seed: 11 });
-    placed('scallop', 2.9, slopeY(2.9) * 0.11 + 0.14, 0.72, 0.17, -0.3, { body: 0xe8a87c, dark: 0xc4744f, accent: 0xf5cfa8 }, { seed: 13 });
+    placed('starfish', -2.35, slopeY(-2.35) * .18 + 0.14, 0.74, 0.18, 0.4, { body: 0xe8836b, accent: 0xf2a65a, dark: 0xb96a44 }, { seed: 11 });
+    placed('scallop', 2.9, slopeY(2.9) * .18 + 0.14, 0.72, 0.17, -0.3, { body: 0xe8a87c, dark: 0xc4744f, accent: 0xf5cfa8 }, { seed: 13 });
     // 碎石粒加密：追加在原散布之后的小点层，尺寸与位置只压在沙带内
     const gravelM = mat(0x6e6252, 0.9);
     for (let i = 0; i < 30; i++) {
       const gx = -3.95 + rnd() * 7.9;
-      const gy = slopeY(gx) * 0.11 + 0.16 + rnd() * 0.05;
+      const gy = slopeY(gx) * .18 + 0.16 + rnd() * 0.05;
       const gs = 0.014 + rnd() * 0.02;
       g.add(stone(gs, gs * 0.6, gs * 0.7, rnd() > 0.5 ? mat(0xe8d9b0, 0.8) : gravelM, gx, gy, 0.45 + rnd() * 0.3, { seed: Math.floor(rnd() * 1000000), detail: 0 }));
     }
@@ -461,27 +475,32 @@ export function buildScene(mode: string, p: any = {}, opts: any = {}) {
 
   // 海域背景：水层底色 + 远景剪影 + 中景礁石/沉船 + 近景海草珊瑚 + 浮游光点
   const cfg = {
-    /* 浅海均匀亮青（#24，图07 #35B6E8 上下均匀）：三段水色收敛为近同一亮青（top/mid/deep 仅极小明度差），
-     * 深蓝过渡只留 mid/deep 两带；远景剪影色另走 far 蓝道。diving drawBackground 基底同口径。 */
-    shallow: { top: 0x35b6e8, mid: 0x33b2e4, deep: 0x2ea9de, far: 0x6fb9d9, rock: 0x5d7d8a, sand: 0xc9a86a, kelp: 0x3e9a6a, coral: [0xe8836b, 0xf2a65a] },
-    mid: { top: 0x2a6fa0, mid: 0x155a8a, deep: 0x0a3550, far: 0x1d4a66, rock: 0x2a3f4d, sand: 0x8a7a5a, kelp: 0x2a7a5c, coral: [0xd96a8a, 0x7a9ec9] },
-    deep: { top: 0x0a2a44, mid: 0x061a30, deep: 0x020a12, far: 0x0d2233, rock: 0x16222e, sand: 0x4a4238, kelp: 0x1d4a5c, coral: [0x5cc9c9, 0x3a8ab8] },
+    shallow: { top: 0x96f5e6, mid: 0x29bfdb, deep: 0x236cb5, far: 0x62c8dc, rock: 0x377fa3, sand: 0xc9a86a, kelp: 0x3e9a6a, coral: [0xe8836b, 0xf2a65a] },
+    mid: { top: 0x399ac2, mid: 0x3259a1, deep: 0x31376a, far: 0x4573ac, rock: 0x40568b, sand: 0x8a7a5a, kelp: 0x2a7a5c, coral: [0xd96a8a, 0x7a9ec9] },
+    deep: { top: 0x385687, mid: 0x202859, deep: 0x100f34, far: 0x393e73, rock: 0x242654, sand: 0x4a4238, kelp: 0x1d4a5c, coral: [0x5cc9c9, 0x3a8ab8] },
   }[mode] || { top: 0x2e86b8, mid: 0x155a8a, deep: 0x0a3550, far: 0x1d4a66, rock: 0x2a3f4d, sand: 0x8a7a5a, kelp: 0x2a7a5c, coral: [0xd96a8a, 0x7a9ec9] };
-  backdropPlane(9.6, 2.6, cfg.top, 0, 1.9, -3.4);
-  backdropPlane(9.6, 2.4, cfg.mid, 0, 0.1, -3.2);
-  backdropPlane(9.6, 2.2, cfg.deep, 0, -1.9, -3.0);
-  // 阳光光束（浅海）
-  if (mode === 'shallow') {
-    // 阳光束包进 beams 组（box() 先挂根组再改挂组内），poseAnim 平移整组示意光束游移
+  g.add(horizon(9.6, [[-2.75, cfg.deep], [-.15, cfg.mid], [2.75, cfg.top]], -3.4));
+  // 透射光束越向下越散，透明度也随路径衰减，避免水中出现硬边矩形。
+  if (mode !== 'deep') {
     const beams = new THREE.Group();
     beams.name = 'beams';
     g.add(beams);
-    for (let i = 0; i < 4; i++) {
-      const beam = box(0.5 + rnd() * 0.4, 3.4, 0.05, mat(0xbfeef7, 0.2), -3 + i * 1.8 + rnd() * 0.5, 1.0, -2.6, 0.28);
-      (beam.material as THREE.MeshStandardMaterial).transparent = true; (beam.material as THREE.MeshStandardMaterial).opacity = 0.22;
+    for (let i = 0; i < 9; i++) {
+      const w = .08 + rnd() * .46;
+      const geo = new THREE.PlaneGeometry(w, 4.4, 4, 1);
+      const points = geo.getAttribute('position');
+      const colors: number[] = [];
+      for (let j = 0; j < points.count; j++) {
+        const u = points.getX(j) / w, top = points.getY(j) > 0;
+        points.setX(j, u * w * (top ? 1 : 2.4));
+        colors.push(.9, 1, .93, top ? (1 - 2 * Math.abs(u)) * .35 : 0);
+      }
+      geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 4));
+      const beam = mesh(geo, new THREE.MeshBasicMaterial({vertexColors: true, transparent: true, depthWrite: false}),
+        -3.9 + i * 1.05 + rnd() * .8, .7, -2.53);
+      beam.rotation.z = .33;
       beams.add(beam);
     }
-    g.add(blob(0.5, 0.5, 0.1, mat(0xfff2b8, 0.25), -3.9, 2.35, -2.7));
   }
   // 远景礁石剪影带（浅/中/深同构）：独立巨砾与石拱压在水色层前，深处按 cfg 深底再压深一层
   // 三层斜坡地形带拼装（远景脊/中景坡面/近景沙面·岩面）：带体坐标已对齐世界坡面，
@@ -587,11 +606,12 @@ export function buildScene(mode: string, p: any = {}, opts: any = {}) {
         : alg === 'glowalgae'
           ? { body: 0x2a7a6a, dark: 0x1d4a42, glow: 0x7fe8ff, accent: 0x7fe8ff }
           : { body: cfg.kelp, dark: cfg.kelp, accent: cfg.kelp };
-      placed(alg, x + (rnd() - 0.5) * 0.3, y, z + 0.12, 0.32 + rnd() * 0.3, ry, algPal, { seed: sd() });
+      const ax = x + (rnd() - .5) * .3;
+      placed(alg, ax, slopeY(ax), z + 0.12, 0.32 + rnd() * 0.3, ry, algPal, { seed: sd() });
     }
     if (rnd() > 0.58) {
       const [kind, pal] = coralTable[reefN++ % coralTable.length];
-      const coralPart = placed(kind, x + 0.22, y - 0.02, z - 0.08, 0.36 + rnd() * 0.3, ry + 0.2, pal, { seed: sd() });
+      const coralPart = placed(kind, x + 0.22, slopeY(x + .22), z - 0.08, 0.36 + rnd() * 0.3, ry + 0.2, pal, { seed: sd() });
       if (mode === 'deep' && kind !== 'glowcoral') tintDeep(coralPart, cfg.deep, 0.42);
     }
   }
@@ -601,8 +621,15 @@ export function buildScene(mode: string, p: any = {}, opts: any = {}) {
   // 前景大岩压角：贴镜头的一整团深岩只从边角探出，放射式压住下左与上右两角，
   // 相机游到哪都能感到近处礁壁擦身——这是截图里最强的「有前景」信号。
   // 色比远景深两档且不染深层色对浅海也成立（前景本身就是近景岩色）。
-  placedSlopePart('slopeForeground', -4.35, slopeY(-4.35) - 0.55, 0.55, 1.5, 0.35, { body: cfg.rock, dark: cfg.deep }, { seed: 91 });
-  placedSlopePart('slopeForeground', 4.45, slopeY(4.45) + 1.15, 0.5, 1.25, -2.9, { body: cfg.rock, dark: cfg.deep }, { seed: 97 });
+  for (const side of [-1,1]) {
+    const x = side*3.92;
+    placed(mode === 'deep' ? 'glowcoral' : 'fan', x, slopeY(x)-.39, .96, .99, side*.25,
+      { body: cfg.coral[1], accent: cfg.coral[0], tip: mode === 'deep' ? 0x7ff9fa : 0xffdeab }, {seed:23+side});
+    placed('broadleaf', x+side*.42, slopeY(x)-.36, 1.04, .92, side*.14,
+      {body:cfg.kelp, dark:cfg.deep, accent:cfg.coral[1]}, {seed:45+side});
+  }
+  placedSlopePart('slopeForeground', -4.35, slopeY(-4.35) - 1.04, 0.55, 1.09, 0.35, { body: cfg.rock, dark: cfg.deep }, { seed: 91 });
+  placedSlopePart('slopeForeground', 4.45, slopeY(4.45) - .88, 0.5, 1.07, -2.9, { body: cfg.rock, dark: cfg.deep }, { seed: 97 });
   if (mode === 'mid' || mode === 'deep') {
     placedSlopePart('slopeForeground', 4.1, slopeY(4.1) - 0.7, 0.45, 1.05, 2.6, { body: cfg.rock, dark: cfg.deep }, { seed: 103 });
   }
@@ -740,8 +767,13 @@ function partDelta(name: string, u: number, style: string, subtype: string, tSec
   else if (name === 'tailfan') d.ry += 0.2 * O(2);
   else if (name === 'legL' || name === 'legR') {
     const v = name === 'legR' ? u : (u + 0.5) % 1;
-    if (style === 'person') {
-      // 正面人物行走：朝向相机迈步，双腿绕 X 前后交替，侧向（rz）不动
+    if (subtype === 'jump' && (style === 'walk' || style === 'casual')) {
+      /* 跳跃恒定收腿：一前一后屈膝收起（前腿髋屈+膝曲、后腿微伸），与相位
+       * 无关所以任意相位取帧都同姿——空中人物姿态只随起跳/落地切换，不随
+       * 循环节拍摆动。侧面模型朝 -X，前摆为 -rz（与 gaitLeg 的 -hipFwd 同号）。 */
+      d.rz += name === 'legR' ? -0.55 : 0.28;
+    } else if (style === 'person' || style === 'back') {
+      // 正面人物（与俯视背面共用骨架）行走：背离/朝向相机迈步，双腿绕 X 前后交替
       if (subtype === 'walk') d.rx += (name === 'legR' ? 1 : -1) * 0.38 * Math.sin(TAU * 2 * u);
     } else if ((style === 'walk' || style === 'casual') && subtype !== 'stand') {
       d.rz += gaitLeg(v).hip;
@@ -751,17 +783,27 @@ function partDelta(name: string, u: number, style: string, subtype: string, tSec
   }
   else if (name === 'kneeL' || name === 'kneeR') {
     const v = name === 'kneeR' ? u : (u + 0.5) % 1;
-    if ((style === 'walk' || style === 'casual') && subtype !== 'stand') d.rz += gaitLeg(v).knee;
+    if (subtype === 'jump' && (style === 'walk' || style === 'casual')) d.rz += name === 'kneeR' ? 0.75 : 0.3;
+    else if ((style === 'walk' || style === 'casual') && subtype !== 'stand') d.rz += gaitLeg(v).knee;
+    else if ((style === 'person' || style === 'back') && subtype === 'walk') d.rx += 0.32 * Math.max(0, Math.sin(TAU * 2 * u + (name === 'kneeR' ? 0 : Math.PI)));
     else if (style === 'diver' && subtype !== 'stand') d.rz += 0.35 * O(2, (name === 'kneeL' ? Math.PI : 0) + 0.8);
   }
   else if (name === 'ankleL' || name === 'ankleR') {
     const v = name === 'ankleR' ? u : (u + 0.5) % 1;
-    if ((style === 'walk' || style === 'casual') && subtype !== 'stand') d.rz += gaitLeg(v).ankle;
+    if (subtype === 'jump' && (style === 'walk' || style === 'casual')) d.rz += name === 'ankleR' ? -0.25 : -0.12;
+    else if ((style === 'walk' || style === 'casual') && subtype !== 'stand') d.rz += gaitLeg(v).ankle;
+    else if ((style === 'person' || style === 'back') && subtype === 'walk') d.rx += -0.18 * Math.max(0, Math.sin(TAU * 2 * u + (name === 'ankleR' ? 0 : Math.PI)));
   }
   else if (name === 'armL' || name === 'armR') {
     const ph = name === 'armR' ? Math.PI : 0;
-    if (style === 'person') {
-      if (subtype === 'walk') { d.rx += 0.25 * O(2, ph); d.rz += (name === 'armL' ? 1 : -1) * 0.03 * O(2, ph); }
+    if (subtype === 'jump' && style === 'casual') {
+      /* 跳跃抬臂平衡：双臂侧向抬起约 0.55rad 并前置，与收腿姿势同恒定相位。
+       * 外侧（近侧 R）与远侧（L）同幅，肩组绕 Z 的符号按侧别镜像保持对称。 */
+      d.rz += (name === 'armL' ? 1 : -1) * -0.55;
+      d.rx += 0.12;
+    }
+    else if (style === 'person' || style === 'back') {
+      if (subtype === 'walk') { d.rx += 0.28 * O(2, ph); d.rz += (name === 'armL' ? 1 : -1) * 0.05 * O(2, ph); }
       else { d.rx += 0.06 * O(1, ph * 0.15); d.rz += (name === 'armL' ? 1 : -1) * 0.01 * P(1); } // 正面待机：手臂改前后微摆，绕 Z 左右扇动会读成拍翅膀
     }
     else if (subtype === 'stand') d.rz += 0.05 * O(1, 0.2); // 侧面站立：双臂同向小幅前后摆，与呼吸同频
@@ -775,6 +817,8 @@ function partDelta(name: string, u: number, style: string, subtype: string, tSec
   }
   else if (name === 'head') {
     if (style === 'seahorse') { d.rz += 0.1 * O(2, 0.5); d.ry += 0.12 * O(2); }
+    else if (subtype === 'jump' && style === 'casual') { d.rz += 0.06; }
+    else if ((style === 'person' || style === 'back') && subtype === 'walk') d.py += 0.02 * (1 - P(2));
     else if ((style === 'walk' || style === 'casual') && subtype !== 'stand') {
       d.py += 0.041 * (1 - P(2)); // 头部抗起伏：与根部每步起伏反向，抵消约五成
       d.rz += 0.04 * O(2, 1.2); d.ry += 0.05 * O(1, 0.4);
@@ -782,7 +826,9 @@ function partDelta(name: string, u: number, style: string, subtype: string, tSec
     else { d.ry += 0.10 * O(1, 0.4); d.rz += 0.03 * O(1); } // 待机与正面人物：只给小幅注视漂移
   }
   else if (name === 'walkTorso') {
-    if ((style === 'walk' || style === 'casual') && subtype !== 'stand') {
+    if (subtype === 'jump' && style === 'casual') { d.rz += -0.06; }
+    else if (style === 'person' && subtype === 'walk') { d.ry += -0.05 * Math.sin(TAU * u); d.py += 0.015 * (1 - P(2)); }
+    else if ((style === 'walk' || style === 'casual') && subtype !== 'stand') {
       d.ry += -0.07 * Math.sin(TAU * u); // 肩部与髋部反向转动，避免躯干像木板被腿推着走
       d.rz += 0.035 * O(2, 0.6);
       d.py += 0.026 * (1 - P(2)); // 肩线抗起伏，与头部同向抵消根部沉降的一部分
@@ -818,14 +864,14 @@ function partDelta(name: string, u: number, style: string, subtype: string, tSec
   else if (/^berries\d*$/.test(name)) { const p = P(1); d.sx = 1 + 0.03 * p; d.sy = 1 + 0.03 * p; d.sz = 1 + 0.03 * p; }
   else if (name === 'topSlice') { d.rz += 0.06 * O(1); d.py += 0.015 * P(1); }
   else if ((m = /^slice(\d+)$/.exec(name))) { const n = Number(m[1]); d.ry += 0.08 * O(1, n); d.py += 0.01 * P(1); }
-  else if ((m = /^makiRoll(\d+)$/.exec(name))) { const n = Number(m[1]); d.rz += 0.04 * O(1, n * 0.9); d.py += 0.008 * P(2); } // 四颗卷逐颗错相位微摆，切面朝向不变（错相只走 O 的相位参）
+  else if ((m = /^makiRoll(\d+)$/.exec(name))) { const n = Number(m[1]); d.rz += 0.04 * O(1, n * 0.9); d.py += 0.008 * P(2); } // 两颗卷逐颗错相位微摆，切面朝向不变（错相只走 O 的相位参）
   else if (name === 'shrimp') d.rz += 0.1 * O(1, 0.7);
   else if (name === 'lure') { const p = P(1); d.sx = 1 + 0.15 * p; d.sy = 1 + 0.15 * p; d.sz = 1 + 0.15 * p; }
   else if (name === 'lid') d.rx -= 0.15 * P(1);
   else if (name === 'lens') { const p = P(2); d.sx = 1 + 0.06 * p; d.sy = 1 + 0.06 * p; d.sz = 1 + 0.06 * p; }
   else if (/^rotor\d+$/.test(name)) d.ry += spin(2, u);
   else if (name === 'lampHead') d.rz += 0.08 * O(1);
-  else if (name === 'pages') d.ry += 0.2 * O(1);
+  else if (name === 'pages') d.ry -= .18 * P(1);
   else if (name === 'sail') d.ry += 0.15 * O(1, 0.4);
   else if (name === 'gem') d.ry += spin(1, u);
   else if (name === 'hand') d.rz += 0.5 * O(1);
@@ -949,7 +995,8 @@ function rootDelta(style, subtype, u) {
     case 'diver':
       d.px += 0.05 * O(1); d.py += 0.03 * O(2, 0.7); d.rz += 0.03 * O(1, 1.2); break;
     case 'person':
-      // 正面人物待机根部静止：双脚不动，呼吸只由 torso/head/手臂承担，
+    case 'back':
+      // 正面/背面人物待机根部静止：双脚不动，呼吸只由 torso/head/手臂承担，
       // 否则整身沉浮会把鞋底带离地面。walk 段只给极小步频起伏，
       // 顾客自身的场景 bob 已在绘制层叠加，这里不再大动。
       if (subtype === 'walk') d.py += -0.012 * (1 - P(2));
@@ -970,8 +1017,8 @@ function rootDelta(style, subtype, u) {
     case 'restpart':
     case 'slopepart':
       // 潜水/餐厅/坡带独立组件：根组恒静止保贴地落点与平铺接缝，动效全在
-      // 命名子组里；无子组的静态件（岩石/墙面家具/整带地形）就是静态模型。
-      // 另外 restpart 的根名本身（restWall 等）没有 partDelta 规则，必须靠
+      // 命名子组里；无子组的静态件（岩石/悬空家具/整带地形）就是静态模型。
+      // 另外 restpart 的根名本身（restBeach 等）没有 partDelta 规则，必须靠
       // 本分支的零增量短路掉 default 的浮动，否则整件家具会在原点上下沉浮。
       break;
     case 'villagepart':

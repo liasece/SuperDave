@@ -7,7 +7,9 @@
  * 船体在 scene.ts，作物在 scene.ts。
  */
 import * as THREE from 'three';
-import { mat, mesh, blob, fin, finFan, latheMesh } from './base.ts';
+import { mat, mesh, blob, fin, finFan } from './base.ts';
+import { softBox, tintHeight } from './finish.ts';
+export { buildSushi } from './sushi.ts';
 
 /* ---------- 本地小原语（只在本文件内使用，不改 base.ts） ---------- */
 
@@ -81,204 +83,6 @@ function alignRing(m, dir) {
   return m;
 }
 
-/**
- * 米团近侧米粒凸点：沿米团前上侧轮廓排 8 枚 Capsule 米粒，根部埋进米团只露半粒。
- * 轮廓半径按纺锤近似（中段饱满、两端收窄），朝向用确定性伪变化（i 的固定式），不用 Math.random。
- */
-function addRiceGrains(parent, riceMat, seed = 0) {
-  for (let i = 0; i < 8; i++) {
-    const x = -0.42 + (i / 7) * 0.84;
-    const r = 0.33 - 0.16 * Math.pow(Math.abs(x) / 0.58, 2.2);
-    const ang = 0.75 + ((i * 37 + seed) % 5) * 0.09; // 自顶向前的极角（前上侧）
-    const y = -0.02 + Math.cos(ang) * r * 0.95 * 0.92;
-    const z = Math.sin(ang) * r * 0.72 * 0.92;
-    const grain = mesh(new THREE.CapsuleGeometry(0.028, 0.075, 4, 10), riceMat, x, y, z);
-    grain.rotation.set(0.5, ((i * 53 + seed) % 7) * 0.12, Math.PI / 2 + ((i * 29 + seed) % 7 - 3) * 0.07);
-    parent.add(grain);
-  }
-}
-
-/** 寿司（48×24 逻辑）：米团 + 鱼生片 / 卷，按 type 分化。 */
-export function buildSushi(type: string, p: any = {}) {
-  const g = new THREE.Group();
-  const fishM = mat(p.fish ?? 0xe8836b, 0.45);
-  // 米团：Lathe 连续纺锤（两端收尖、中段饱满）替代横置胶囊的等径直筒；
-  // maki 只借同一截面半径，不再多叠一层圆柱。扁平化深度对齐侧视。
-  const riceProfile = [
-    [0.015, -0.58], [0.12, -0.55], [0.24, -0.48], [0.3, -0.35], [0.33, -0.15],
-    [0.33, 0.08], [0.31, 0.3], [0.25, 0.46], [0.14, 0.55], [0.015, 0.59],
-  ];
-  const rice = mat(p.rice ?? 0xf7f3e8, 0.8);
-  // 鱼生片：Extrude 泪滴轮廓（前尖后圆）带斜切顶面，薄厚 0.16，替代方块切面
-  const sliceShape = new THREE.Shape();
-  sliceShape.moveTo(-0.5, -0.02);
-  sliceShape.quadraticCurveTo(-0.38, 0.18, -0.05, 0.2);
-  sliceShape.quadraticCurveTo(0.34, 0.19, 0.48, 0.02);
-  sliceShape.quadraticCurveTo(0.3, -0.13, -0.05, -0.14);
-  sliceShape.quadraticCurveTo(-0.38, -0.13, -0.5, -0.02);
-  const sliceGeo = new THREE.ExtrudeGeometry(sliceShape, {
-    depth: 0.15, bevelEnabled: true, bevelSize: 0.045, bevelThickness: 0.04, bevelSegments: 2, curveSegments: 18,
-  });
-  sliceGeo.translate(0, 0, -0.075);
-  if (type === 'nigiri') {
-    const base = latheMesh(riceProfile, rice, 36);
-    base.geometry.rotateZ(-Math.PI / 2); // 轴转到 X：轮廓首端（尖）朝左、饱满中段居中
-    base.scale.set(1, 0.95, 0.72);
-    base.position.set(0, -0.02, 0);
-    g.add(base);
-    // 米粒凸点：近侧一圈 8 枚 Capsule 米粒，根埋进米团
-    addRiceGrains(g, rice, 3);
-    // 鱼生片盖在米团顶上，底缘咬进米 0.06，前尖朝左微翘
-    const top = mesh(sliceGeo, fishM, -0.04, 0.3, 0);
-    top.rotation.z = 0.1;
-    top.name = 'topSlice'; // poseAnim 按名让鱼片盖微颤
-    g.add(top);
-    // 鱼片尾端上翘一小片薄扇（根埋在片尾，扇尖朝上后翻）
-    const tailFlap = finFan(0.26, 0.16, 0.035, fishM, 0.38, 0.34, 0, 0.85, 'round');
-    g.add(tailFlap);
-    // 脂纹：一道浅色窄带沿鱼片长轴斜走，压在片面前侧
-    const fat = mesh(new THREE.BoxGeometry(0.62, 0.035, 0.19), mat(0xffe3d3, 0.4), -0.04, 0.315, 0.02);
-    fat.rotation.z = 0.1;
-    fat.rotation.y = 0.12;
-    g.add(fat);
-    // 第二道脂纹：靠后侧下压半步，与第一道平行为双纹示意
-    const fat2 = mesh(new THREE.BoxGeometry(0.55, 0.028, 0.13), mat(0xffd9c4, 0.4), -0.02, 0.285, -0.1);
-    fat2.rotation.z = 0.1;
-    fat2.rotation.y = 0.12;
-    g.add(fat2);
-  } else if (type === 'maki') {
-    /* 两颗卷并排：卷轴沿 Z（朝向观众）横放，切面（海苔环+米环+双色芯）
-     * 直接对着相机，26° 展示俯视下盘面与切面同时可读；旧实现只做一颗
-     * 竖筒，正面视角只能看到深色侧壁，完全认不出是海苔卷。颗数取舍按
-     * 36px 按钮档真实绘制尺寸定：四颗一排每颗只剩约 8px 切面糊成一团，
-     * 两颗切面每颗约 14px，在小档与气泡大档都读得出来（见 size_probe 对比）。
-     * 每颗卷独立成组 makiRollN 供 poseAnim 逐颗错相位微摆（名规则见 scene.ts）。 */
-    const noriM = mat(0x1f3a2a, 0.6);
-    const noriStripeM = mat(0x12241a, 0.65);
-    const creamM = mat(0xffe9a8, 0.55);
-    const sesameM = mat(0xffffff, 0.5);
-    const buildRoll = (idx: number) => {
-      const roll = new THREE.Group();
-      roll.name = 'makiRoll' + idx;
-      // 海苔外筒：Cylinder 默认轴 Y，绕 X 转 90° 后轴沿 Z，长度 0.52 沿纵深
-      const body = mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.52, 24), noriM, 0, 0.05, 0);
-      body.rotation.x = Math.PI / 2;
-      roll.add(body);
-      // 前后卷缘：海苔环（Torus 默认在 XY 面，法线 Z，与筒轴同向，无需再转）
-      for (const rz of [0.27, -0.27]) {
-        roll.add(mesh(new THREE.TorusGeometry(0.3, 0.045, 10, 28), noriM, 0, 0.05, rz));
-      }
-      // 米环与双色芯：同轴共用半径，芯略长于筒，露出切面
-      const riceC = mesh(new THREE.CylinderGeometry(0.21, 0.21, 0.55, 20), rice, 0, 0.05, 0);
-      riceC.rotation.x = Math.PI / 2;
-      roll.add(riceC);
-      const core1 = mesh(new THREE.CylinderGeometry(0.105, 0.105, 0.58, 14), fishM, -0.04, 0.08, 0);
-      core1.rotation.x = Math.PI / 2;
-      roll.add(core1);
-      // 青色小芯与奶油小芯：同轴并排咬合
-      const core2 = mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.59, 12), mat(0x8bc34a, 0.55), 0.08, 0.0, 0);
-      core2.rotation.x = Math.PI / 2;
-      roll.add(core2);
-      const core3 = mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.59, 12), creamM, 0.02, 0.13, 0);
-      core3.rotation.x = Math.PI / 2;
-      roll.add(core3);
-      // 海苔外壁竖纹：正面两道深色细条贴在筒壁前侧（z = 筒前缘外凸处）
-      for (const sx of [-0.16, 0.16]) {
-        const sz = Math.sqrt(Math.max(0.01, 0.34 * 0.34 - sx * sx));
-        roll.add(mesh(new THREE.BoxGeometry(0.035, 0.42, 0.025), noriStripeM, sx, 0.05, sz - 0.005));
-      }
-      // 切面前表面芝麻点：4 枚小白扁球半埋在米环面上（朝向观众的切面）
-      for (const a of [0.4, 1.7, 3.0, 4.4]) {
-        roll.add(blob(0.035, 0.018, 0.025, sesameM, Math.cos(a) * 0.16, 0.05 + Math.sin(a) * 0.16, 0.295));
-      }
-      // 米粒凸点：切面两颗小 Capsule 米粒，示意切面米的蓬松
-      for (const a of [0.7, 2.4]) {
-        const grain = mesh(new THREE.CapsuleGeometry(0.032, 0.09, 4, 10), rice, Math.cos(a) * 0.15, 0.05 + Math.sin(a) * 0.15, 0.295);
-        grain.rotation.set(a, 0.4, Math.PI / 2.3);
-        roll.add(grain);
-      }
-      return roll;
-    };
-    // 两颗沿 X 并排：间距 0.52 让海苔外壁互相咬合，整体宽约 1.2
-    for (let i = 0; i < 2; i++) {
-      const one = buildRoll(i);
-      one.position.set(-0.26 + i * 0.52, 0, 0);
-      g.add(one);
-    }
-  } else if (type === 'sashimi') {
-    // 盘面示意：底下一只浅色扁盘 + 盘沿环，鱼片阶梯叠放其上
-    const plateM = mat(0xeef2f5, 0.35);
-    g.add(cyl(0.66, 0.52, 0.07, plateM, 0, -0.03, 0, 32));
-    g.add(tore(0.6, 0.035, plateM, 0, 0.01, 0, Math.PI / 2));
-    g.add(cyl(0.5, 0.5, 0.02, mat(0xf7f3e8, 0.5), 0, 0.01, 0, 28));
-    // 紫苏叶一片：绿色扇形垫在鱼片下，叶尖朝后、叶柄朝左前
-    const shiso = finFan(0.55, 0.4, 0.03, mat(0x4e9a51, 0.6), -0.2, 0.05, 0.2, 0.25, 'round');
-    shiso.rotation.x = -Math.PI / 2;
-    g.add(shiso);
-    // 萝卜丝：盘上前沿 3 根细弯管，白色半弧示意刨丝蓬松
-    const radishM = mat(0xffffff, 0.6);
-    for (let i = 0; i < 3; i++) {
-      const z0 = 0.24 + i * 0.09;
-      g.add(tubeAlong([[-0.34, 0.045, z0], [-0.12, 0.085, z0 + 0.05], [0.1, 0.05, z0 - 0.02]], 0.016, radishM, 12));
-    }
-    // 无米团：三片 Extrude 鱼生片阶梯叠放，根根带斜切面与脂纹
-    const fatM = mat(0xffe3d3, 0.4);
-    for (let i = 0; i < 3; i++) {
-      const s = mesh(sliceGeo, fishM, -0.18 + i * 0.2, 0.14 + i * 0.13, (i - 1) * 0.13);
-      s.rotation.set(0.06 * (i - 1), (i - 1) * 0.38, 0.1 + i * 0.05);
-      s.name = 'slice' + i; // poseAnim 按名逐片错相位微摆
-      g.add(s);
-      const fat = mesh(new THREE.BoxGeometry(0.55, 0.03, 0.17), fatM, s.position.x - 0.02, s.position.y + 0.085, s.position.z + 0.03);
-      fat.rotation.copy(s.rotation);
-      g.add(fat);
-    }
-  } else { // deluxe: 握寿司 + 虾 + 鱼子
-    const base = latheMesh(riceProfile, rice, 36);
-    base.geometry.rotateZ(-Math.PI / 2);
-    base.scale.set(1, 0.95, 0.72);
-    base.position.set(0, -0.02, 0);
-    g.add(base);
-    // 米粒凸点：与 nigiri 同法，近侧一圈 8 枚（错位种子避免两型同图复读）
-    addRiceGrains(g, rice, 11);
-    const top = mesh(sliceGeo, fishM, -0.04, 0.3, 0);
-    top.rotation.z = 0.1;
-    top.name = 'topSlice'; // poseAnim 按名让鱼片盖微颤
-    g.add(top);
-    // 虾：Capsule 弯成 C 形横卧鱼片右前，虾尾 Extrude 小扇朝左上
-    const shrimpM = mat(0xf2a65a, 0.4);
-    const shrimp = new THREE.Group();
-    shrimp.name = 'shrimp'; // poseAnim 按名让虾身轻摆
-    shrimp.position.set(0.34, 0.46, 0.14);
-    shrimp.rotation.z = -0.5;
-    shrimp.add(mesh(new THREE.CapsuleGeometry(0.085, 0.3, 5, 12), shrimpM, 0.02, 0.05, 0));
-    // 虾身节纹：两道细环箍在 Capsule 长轴上（环面与轴垂直）
-    const shrimpRingM = mat(0xd97c3f, 0.45);
-    shrimp.add(tore(0.09, 0.016, shrimpRingM, 0.02, -0.02, 0, Math.PI / 2));
-    shrimp.add(tore(0.09, 0.016, shrimpRingM, 0.02, 0.13, 0, Math.PI / 2));
-    const tailShape = new THREE.Shape();
-    tailShape.moveTo(0, 0);
-    tailShape.quadraticCurveTo(0.16, 0.1, 0.24, 0.02);
-    tailShape.quadraticCurveTo(0.15, -0.07, 0, -0.03);
-    tailShape.closePath();
-    const tail = mesh(
-      new THREE.ExtrudeGeometry(tailShape, { depth: 0.05, bevelEnabled: true, bevelSize: 0.015, bevelThickness: 0.015, bevelSegments: 1 }),
-      shrimpM, -0.2, 0.12, -0.025,
-    );
-    tail.rotation.z = 0.7;
-    shrimp.add(tail);
-    g.add(shrimp);
-    // 鱼子：三颗 Lathe 小圆球落在鱼片左前缘，粒面带高光小点
-    const roeProfile = [[0.015, -0.09], [0.07, -0.07], [0.095, -0.02], [0.09, 0.03], [0.05, 0.075], [0.015, 0.09]];
-    for (const [x, y, z, c] of [[-0.34, 0.44, -0.12, 0xe74c3c], [-0.2, 0.5, 0.06, 0xf39c12], [-0.27, 0.55, -0.02, 0xe85d75]]) {
-      const roe = latheMesh(roeProfile, mat(c, 0.3), 20);
-      roe.position.set(x, y, z);
-      g.add(roe);
-      g.add(blob(0.025, 0.025, 0.018, mat(0xffffff, 0.2), x - 0.03, y + 0.045, z + 0.07));
-    }
-  }
-  return g;
-}
-
 function boxIcon(parent, w, h, d, material, x, y, z) {
   const m = mesh(new THREE.BoxGeometry(w, h, d), material, x, y, z);
   parent.add(m);
@@ -290,10 +94,16 @@ export function buildIcon(kind: string, p: any = {}) {
   const g = new THREE.Group();
   const main = mat(p.main ?? 0x7fb3d5, 0.5);
   const acc = mat(p.acc ?? 0xf7b733, 0.45);
-  const dark = mat(0x2a2f38, 0.6);
+  const dark = mat(0x283653, .6);
+  const ivory = mat(0xfff4d4, .45);
+  const lagoon = mat(0x29b7af, .4);
+  const cherry = mat(0xff635a, .42);
   switch (kind) {
     case 'tank': {
-      const b = mesh(new THREE.CapsuleGeometry(0.32, 0.7, 6, 18), main, 0, 0, 0);
+      g.rotation.set(.12, -.18, -.14);
+      const b = mesh(tintHeight(new THREE.CapsuleGeometry(.32, .7, 6, 18), 0x2267a6, 0x84ede0),
+        mat(0xffffff, .35, { vertexColors: true }));
+      for (const y of [-.39, .41]) g.add(tore(.314, .022, ivory, 0, y, 0, Math.PI / 2));
       g.add(b);
       g.add(mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.22, 12), acc, 0, 0.72, 0));
       // 瓶阀星形轮：小环 + 三根辐条躺在阀顶，作可拧的轮廓
@@ -306,10 +116,10 @@ export function buildIcon(kind: string, p: any = {}) {
       }
       g.add(blob(0.045, 0.045, 0.045, dark, 0, 0.86, 0));
       // 瓶身一只量表：白色小圆盘贴正面 + 表针小条
-      const gauge = cyl(0.09, 0.09, 0.03, mat(0xf7f3e8, 0.35), 0.12, 0.25, 0.28, 16);
+      const gauge = cyl(0.09, 0.09, 0.03, mat(0xf7f3e8, 0.35), 0.08, 0.25, 0.315, 16);
       gauge.rotation.x = Math.PI / 2;
-      g.add(gauge);
-      const needle = mesh(new THREE.BoxGeometry(0.015, 0.07, 0.015), dark, 0.135, 0.27, 0.3);
+      g.add(gauge,tore(.096,.014,dark,.08,.25,.327));
+      const needle = mesh(new THREE.BoxGeometry(0.015, 0.07, 0.015), dark, 0.095, 0.27, 0.34);
       needle.rotation.z = -0.7;
       g.add(needle);
       // 底部平底环：让胶囊底站得住（环箍住下部球面）
@@ -317,7 +127,12 @@ export function buildIcon(kind: string, p: any = {}) {
       break;
     }
     case 'oxygen': {
-      const b = mesh(new THREE.CapsuleGeometry(0.3, 0.6, 6, 18), mat(0x4fc3f7, 0.3), 0, 0, 0);
+      g.rotation.set(.13, .2, .12);
+      const b = mesh(tintHeight(new THREE.CapsuleGeometry(.3, .6, 6, 18), 0x2485c9, 0x82f3ff),
+        mat(0xffffff, .32, { vertexColors: true }));
+      for (const [x,y,r] of [[-.075,-.066,.069], [.061,.034,.044], [-.058,.132,.028]]) {
+        g.add(tore(r, .012, ivory, x, y, .295));
+      }
       g.add(b);
       g.add(mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.2, 12), dark, 0, 0.62, 0));
       // 瓶阀星形轮（与气瓶同制，尺度略小贴合矮瓶）
@@ -348,27 +163,35 @@ export function buildIcon(kind: string, p: any = {}) {
       break;
     }
     case 'chest': {
-      g.add(mesh(new THREE.BoxGeometry(1.1, 0.7, 0.8), main, 0, -0.1, 0));
-      // 箱身分板：正面两道横向板缝深条，压出木板拼接感
-      const seamM = mat(0x3a2a1c, 0.75);
-      for (const sy of [-0.02, -0.28]) {
-        g.add(mesh(new THREE.BoxGeometry(1.12, 0.045, 0.03), seamM, 0, sy, 0.4));
-      }
-      const lid = mesh(new THREE.CylinderGeometry(0.42, 0.42, 1.1, 16, 1, false, 0, Math.PI), acc, 0, 0.25, 0);
-      lid.rotation.z = Math.PI / 2; lid.rotation.y = Math.PI / 2;
-      lid.name = 'lid'; // poseAnim 按名让箱盖一张一合
+      g.rotation.set(.16, -.28, 0);
+      const wood = mat(0xb44c35, .6), edge = mat(0xffb62e, .36);
+      g.add(softBox(1.12, .59, .76, wood, 0, -.09, 0, .075));
+      for (const y of [-.235, -.027]) g.add(softBox(1.04, .025, .026, dark, 0, y, .375));
+      // 箱盖绕背面铰链转动。弧顶和两条铜箍共用截面，避免开合时穿出木板。
+      const lid = new THREE.Group();
+      lid.name = 'lid';
+      lid.position.set(0, .2, -.38);
+      const arch = (width: number, x: number, r: number, material: THREE.Material) => {
+        const s = new THREE.Shape();
+        s.absellipse(0, 0, r, r * .83, 0, Math.PI, false, 0);
+        s.closePath();
+        const cap = mesh(new THREE.ExtrudeGeometry(s, {depth: width, bevelSize: .012, bevelThickness: .012,
+          bevelSegments: 2, curveSegments: 12}), material, x - width / 2, 0, .38);
+        cap.rotation.y = Math.PI / 2;
+        lid.add(cap);
+      };
+      arch(1.08, 0, .375, wood);
+      lid.add(softBox(1.14, .057, .81, edge, 0, .012, .38));
       g.add(lid);
-      // 盖缘金属包边：前沿一条瘦长环条 + 两根竖向包带箍过箱身与盖前缘
-      const bandM = mat(0x8d99ae, 0.35);
-      g.add(mesh(new THREE.BoxGeometry(1.14, 0.06, 0.06), bandM, 0, 0.25, 0.4));
-      for (const bx of [-0.38, 0.38]) {
-        g.add(mesh(new THREE.BoxGeometry(0.09, 0.7, 0.04), bandM, bx, 0.02, 0.41));
+      for (const x of [-.408, .408]) {
+        arch(.091, x, .395, edge);
+        g.add(softBox(.116, .61, .805, edge, x, -.097, 0));
+        for (const y of [-.28, .095]) g.add(blob(.026, .026, .011, ivory, x, y, .405));
       }
-      g.add(mesh(new THREE.BoxGeometry(0.22, 0.3, 0.1), dark, 0, 0.05, 0.42));
-      // 锁扣铆钉两点：锁板下缘左右各一颗小亮点
-      const rivetM = mat(0xdfe6ef, 0.25);
-      g.add(blob(0.03, 0.03, 0.025, rivetM, -0.06, -0.04, 0.48));
-      g.add(blob(0.03, 0.03, 0.025, rivetM, 0.06, -0.04, 0.48));
+      g.add(softBox(1.14, .079, .8, edge, 0, -.38, 0));
+      g.add(softBox(.232, .247, .125, acc, 0, .081, .437, .056));
+      g.add(blob(.049, .05, .02, dark, 0, .115, .506));
+      g.add(softBox(.058, .084, .029, dark, 0, .057, .506));
       break;
     }
     case 'harpoon': {
@@ -424,25 +247,24 @@ export function buildIcon(kind: string, p: any = {}) {
       break;
     }
     case 'camera': {
-      g.add(mesh(new THREE.BoxGeometry(1.15, 0.8, 0.55), dark, 0, 0, 0));
-      const lens = mesh(new THREE.CylinderGeometry(0.26, 0.3, 0.35, 18), mat(0x9fd4e8, 0.15), -0.1, 0.05, 0.35);
-      lens.rotation.x = Math.PI / 2;
-      lens.name = 'lens'; // poseAnim 按名做对焦伸缩脉冲
+      g.rotation.set(.14, -.23, .055);
+      g.add(softBox(1.15, .8, .55, lagoon, 0, 0, 0, .119));
+      g.add(softBox(1.183, .21, .585, ivory, 0, .287, 0, .068));
+      g.add(softBox(.24, .58, .22, dark, .43, -.048, .224, .078));
+      const lens = new THREE.Group();
+      lens.position.set(-.1, .01, .291);
+      lens.name = 'lens';
+      const barrel = cyl(.312, .335, .221, dark, 0, 0, .045, 28);
+      barrel.rotation.x = Math.PI / 2;
+      lens.add(barrel, tore(.263, .027, acc, 0, 0, .151), tore(.194, .015, main, 0, 0, .159));
+      lens.add(blob(.188, .188, .052, mat(0x2162a1, .16), 0, 0, .156));
+      lens.add(blob(.109, .109, .026, dark, 0, 0, .191));
+      lens.add(blob(.056, .045, .016, ivory, -.078, .072, .214));
+      lens.add(blob(.025, .025, .01, ivory, .069, -.051, .214));
       g.add(lens);
-      // 镜头内芯深色圈，衬出镜面层次
-      const lensCore = cyl(0.15, 0.15, 0.04, mat(0x14202c, 0.25), -0.1, 0.05, 0.52, 18);
-      lensCore.rotation.x = Math.PI / 2;
-      g.add(lensCore);
-      // 镜头环 + acc 玻璃圆片：环箍镜筒前口，玻璃片盖住内芯前脸（glint 随之前移贴玻璃面）
-      g.add(tore(0.27, 0.028, acc, -0.1, 0.05, 0.53));
-      const lensGlass = cyl(0.205, 0.205, 0.018, acc, -0.1, 0.05, 0.545, 20);
-      lensGlass.rotation.x = Math.PI / 2;
-      g.add(lensGlass);
-      // 镜面高光小方块：斜贴在镜前上部（压在玻璃圆片前脸）
-      const glint = mesh(new THREE.BoxGeometry(0.1, 0.06, 0.02), mat(0xffffff, 0.15), -0.2, 0.18, 0.565);
-      glint.rotation.z = 0.5;
-      g.add(glint);
-      g.add(mesh(new THREE.BoxGeometry(0.4, 0.18, 0.3), acc, 0.1, 0.5, 0));
+      g.add(softBox(.36, .164, .291, dark, -.035, .45, 0));
+      g.add(softBox(.21, .082, .035, main, -.035, .452, .145));
+      g.add(blob(.04, .04, .02, cherry, -.453, .282, .291));
       // 顶部快门按钮：机身右上角一颗小圆柱
       g.add(cyl(0.06, 0.07, 0.07, mat(0xe74c3c, 0.35), 0.42, 0.44, 0.08, 12));
       // 顶部圆盘拨轮：扁圆柱立在机顶左区 + 轮缘 4 枚凸点方块，对齐快门钮同一顶面
@@ -456,11 +278,12 @@ export function buildIcon(kind: string, p: any = {}) {
       // 机身防滑纹：右侧握位两道竖条
       const gripStripeM = mat(0x46505e, 0.6);
       for (const sx of [0.38, 0.5]) {
-        g.add(mesh(new THREE.BoxGeometry(0.05, 0.45, 0.03), gripStripeM, sx, -0.05, 0.28));
+        g.add(mesh(new THREE.BoxGeometry(0.03, 0.34, 0.03), gripStripeM, sx, -0.05, 0.33));
       }
       break;
     }
     case 'drone': {
+      g.rotation.set(.37, -.22, .03);
       g.add(blob(0.42, 0.3, 0.42, main, 0, 0, 0));
       g.add(blob(0.16, 0.16, 0.16, mat(0x9fd4e8, 0.15), -0.3, -0.05, 0.3));
       const discM = mat(0xdfe6ef, 0.15, { transparent: true, opacity: 0.35 });
@@ -470,6 +293,7 @@ export function buildIcon(kind: string, p: any = {}) {
         const rg = new THREE.Group();
         rg.name = 'rotor' + (rotorSeq++);
         rg.position.set(sx * 0.5, 0.32, sz * 0.5);
+        g.add(tubeAlong([[sx*.17, .12, sz*.17], [sx*.36, .19, sz*.36], [sx*.5, .32, sz*.5]], .038, lagoon, 8));
         g.add(rg);
         rg.add(mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.05, 18), dark, 0, 0, 0));
         for (const ba of [0, Math.PI / 2]) {
@@ -492,6 +316,7 @@ export function buildIcon(kind: string, p: any = {}) {
       break;
     }
     case 'fins': {
+      g.rotation.set(.75, .16, -.33);
       // 蹼面轮廓：脚跟窄（x≈0.05 处半宽 0.075）、前掌宽（x≈0.55 处半宽 0.16）、圆头收束，
       // 上下两边关于长轴对称、平面内画好再转到水平面挤出；跟杯、跟带另贴在跟部。
       const bladeShape = new THREE.Shape();
@@ -514,7 +339,7 @@ export function buildIcon(kind: string, p: any = {}) {
         const bladeGroup = new THREE.Group();
         bladeGroup.position.set(0, -0.05, 0);
         bladeGroup.rotation.order = 'YXZ';
-        bladeGroup.rotation.set(0, s * 0.15, -0.18);
+        bladeGroup.rotation.set(0, -s * 0.15, -0.18);
         bladeGroup.add(f);
         fg.add(bladeGroup);
         fg.add(blob(0.18, 0.14, 0.16, dark, 0, 0, 0));
@@ -525,7 +350,7 @@ export function buildIcon(kind: string, p: any = {}) {
         fg.add(mouth);
         // 蹼面肋棱三道：细长盒顺蹼长向压在蹼面上缘（acc 色），与蹼面同组同倾才不悬空；
         // 外侧两道缩短前移，避开跟部收窄段的边缘
-        const ribM2 = acc;
+        const ribM2 = ivory;
         for (const [dz, dx, len] of [[-0.09, 0.5, 0.5], [0.0, 0.47, 0.58], [0.09, 0.5, 0.5]]) {
           const rib = mesh(new THREE.BoxGeometry(len, 0.025, 0.038), ribM2, dx, 0.058, dz);
           bladeGroup.add(rib);
@@ -544,23 +369,20 @@ export function buildIcon(kind: string, p: any = {}) {
       break;
     }
     case 'light': {
-      const head = mesh(new THREE.CylinderGeometry(0.2, 0.26, 0.5, 16), acc, -0.2, 0.2, 0);
-      head.rotation.z = Math.PI / 2 - 0.4;
-      head.name = 'lampHead'; // poseAnim 按名让灯头轻摆（摆幅小，反光碗不脱位）
+      // 原点在灯颈，灯头摆动时整圈反光碗与玻璃一同转动。
+      g.rotation.set(0, .49, -.61);
+      const grip = cyl(.139, .139, .81, dark, .31, 0, 0);
+      grip.rotation.z = Math.PI / 2;
+      g.add(grip);
+      for (const x of [.11, .51, .58, .65]) g.add(tore(.14, .023, x === .11 ? acc : lagoon, x, 0, 0, 0, Math.PI / 2));
+      g.add(softBox(.164, .067, .096, cherry, .246, .14, 0));
+      const head = new THREE.Group();
+      head.name = 'lampHead';
+      const shell = cyl(.293, .158, .509, acc, -.236, 0, 0, 26);
+      shell.rotation.z = Math.PI / 2;
+      head.add(shell, tore(.284, .038, dark, -.49, 0, 0, 0, Math.PI / 2));
+      head.add(blob(.05, .256, .256, ivory, -.505, 0, 0));
       g.add(head);
-      g.add(mesh(new THREE.CapsuleGeometry(0.1, 0.4, 5, 12), dark, 0.35, -0.25, 0));
-      // 灯头反光碗内圈：浅色锥环 + 灯泡小球，扣在灯头前端
-      const headDir = [-0.921, 0.391, 0];
-      const bowl = tore(0.18, 0.032, mat(0xf7f3e8, 0.3), -0.44, 0.3, 0);
-      alignRing(bowl, headDir);
-      g.add(bowl);
-      const bulb = blob(0.1, 0.1, 0.05, mat(0xfff2b8, 0.2), -0.42, 0.29, 0);
-      alignRing(bulb, headDir);
-      g.add(bulb);
-      // 开关小拨钮：手柄上部前侧一颗小方钮
-      const sw = mesh(new THREE.BoxGeometry(0.12, 0.05, 0.06), acc, 0.3, -0.06, 0.1);
-      sw.rotation.z = 0.4;
-      g.add(sw);
       break;
     }
     case 'star': {
@@ -630,26 +452,29 @@ export function buildIcon(kind: string, p: any = {}) {
       break;
     }
     case 'book': {
-      g.add(mesh(new THREE.BoxGeometry(0.8, 1.05, 0.18), main, -0.07, 0, 0));
-      const pages = mesh(new THREE.BoxGeometry(0.85, 1.1, 0.08), mat(0xf7f3e8, 0.8), 0.1, 0, 0.04);
-      pages.name = 'pages'; // poseAnim 按名让书页块翻动
+      g.rotation.set(.24, -.36, -.12);
+      const cover = mat(0x197681, .51);
+      g.add(softBox(.89, 1.09, .225, ivory));
+      g.add(softBox(.947, 1.15, .064, cover, 0, 0, -.13));
+      g.add(softBox(.162, 1.16, .35, cover, -.397, 0, 0, .062));
+      const pages = new THREE.Group();
+      pages.name = 'pages';
+      pages.position.set(-.385, 0, .14);
+      pages.add(softBox(.889, 1.15, .064, lagoon, .418, 0, 0));
+      pages.add(tore(.215, .022, acc, .445, .054, .048));
+      pages.add(blob(.12, .077, .017, ivory, .43, .06, .051));
+      pages.add(finFan(.103, .106, .02, ivory, .51, .06, .055));
+      for (const y of [-.303, -.386]) pages.add(softBox(y < -.31 ? .264 : .38, .028, .022, ivory, .448, y, .052));
       g.add(pages);
-      // 书脊竖纹两道：封面左侧近脊处两条竖深条
-      const spineM = mat(0x2f4a63, 0.6);
-      for (const sx of [-0.4, -0.32]) {
-        g.add(mesh(new THREE.BoxGeometry(0.04, 0.8, 0.03), spineM, sx, 0, 0.095));
-      }
-      // 封面标题牌：浅色小方块 + 两道字线示意
-      g.add(mesh(new THREE.BoxGeometry(0.42, 0.22, 0.03), mat(0xf7f3e8, 0.6), -0.05, 0.3, 0.1));
-      g.add(mesh(new THREE.BoxGeometry(0.3, 0.04, 0.02), main, -0.05, 0.33, 0.12));
-      g.add(mesh(new THREE.BoxGeometry(0.22, 0.04, 0.02), main, -0.05, 0.25, 0.12));
-      // 页缘横线一道：页块下缘一道灰线示意页层
-      g.add(mesh(new THREE.BoxGeometry(0.6, 0.03, 0.02), mat(0xb9c2cc, 0.7), 0.18, -0.38, 0.09));
-      // 书签红带：从书底垂出一截
-      g.add(mesh(new THREE.BoxGeometry(0.09, 0.3, 0.02), mat(0xe85d75, 0.5), 0.3, -0.62, 0.02));
+      for (const y of [-.38, .38]) g.add(softBox(.173, .05, .367, acc, -.397, y, 0));
+      g.add(softBox(.116, .287, .025, cherry, .264, -.562, 0));
       break;
     }
     case 'key': {
+      g.rotation.set(.1,.14,-.47);
+      for (const i of [-1,1]) g.add(tore(.072,.018,ivory,.049+i*.039,.099,0,0,Math.PI/2));
+      g.add(blob(.102,.103,.063,lagoon,-.074,.104,.032));
+      g.add(blob(.028,.028,.015,ivory,-.094,.141,.091));
       const bow = mesh(new THREE.TorusGeometry(0.3, 0.1, 12, 24), acc, -0.35, 0.1, 0);
       g.add(bow);
       const shaft = mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.8, 12), acc, 0.25, 0.1, 0);
@@ -664,15 +489,16 @@ export function buildIcon(kind: string, p: any = {}) {
       break;
     }
     case 'bubble': {
-      g.add(blob(0.4, 0.4, 0.4, mat(0xbfe6f7, 0.1, { transparent: true, opacity: 0.55 }), 0, 0.1, 0));
-      g.add(blob(0.22, 0.22, 0.22, mat(0xbfe6f7, 0.1, { transparent: true, opacity: 0.5 }), 0.4, -0.25, 0));
+      g.add(blob(0.4, 0.4, 0.4, mat(0x57b6fa, .16, { transparent:true,opacity:.57,depthWrite:false }), 0, 0.1, 0));
+      g.add(blob(0.22, 0.22, 0.22, mat(0x43cfe1, .18, { transparent:true,opacity:.58,depthWrite:false }), 0.4, -0.25, 0));
       // 主泡高光弯月：白色小扁球斜贴在左上前脸
       const crescent = blob(0.12, 0.05, 0.03, mat(0xffffff, 0.15, { transparent: true, opacity: 0.9 }), -0.14, 0.28, 0.32);
       crescent.rotation.z = 0.6;
       g.add(crescent);
       // 大球新月高光：弧段 Torus 贴在左上内表面（绕大球心成弧，弧段朝左上张口）
       const moonHi = toreArc(0.24, 0.022, Math.PI * 0.55, mat(0xffffff, 0.15, { transparent: true, opacity: 0.75 }), -0.06, 0.18, 0.3, 0, 0, 0.9);
-      g.add(moonHi);
+      g.add(moonHi, toreArc(.372,.027,1.77,mat(0x4aa8ea,.34),0,.1,.143,0,0,3.52));
+      g.add(toreArc(.376,.014,1.24,mat(0xfba4ec,.28),0,.1,.14,0,0,4.52));
       // 拉长高光扁球：沿圆弧斜向拉长的一颗扁球，补膨胀面长光带（与弯月小扁球错开高度）
       const longHi = blob(0.16, 0.04, 0.025, mat(0xffffff, 0.15, { transparent: true, opacity: 0.7 }), 0.12, 0.24, 0.3);
       longHi.rotation.z = 0.55;
@@ -682,15 +508,16 @@ export function buildIcon(kind: string, p: any = {}) {
       // 小泡高光点：上缘一颗小白点
       g.add(blob(0.05, 0.04, 0.025, mat(0xffffff, 0.15, { transparent: true, opacity: 0.9 }), 0.32, -0.12, 0.17));
       // 底部三枚小泡簇：沿大球下缘斜排，透明口径与大小泡一致，簇心压进大球底面咬合
-      const clusterM = mat(0xbfe6f7, 0.1, { transparent: true, opacity: 0.5 });
+      const clusterM = mat(0x43cfe1, .18, { transparent:true,opacity:.58,depthWrite:false });
       for (const [cx, cy, cr] of [[-0.2, -0.22, 0.09], [-0.06, -0.3, 0.07], [0.1, -0.24, 0.08]]) {
         g.add(blob(cr, cr, cr, clusterM, cx, cy, 0.08));
       }
       break;
     }
     case 'mini': {
-      g.add(mesh(new THREE.BoxGeometry(1.0, 0.75, 0.6), dark, 0, 0, 0));
-      const screenMesh = mesh(new THREE.BoxGeometry(0.8, 0.55, 0.06), mat(0x14202c, 0.2), 0, 0.05, 0.32);
+      g.rotation.set(.14, .24, -.075);
+      g.add(softBox(1, .9, .6, lagoon, 0, -.051, 0, .1));
+      const screenMesh = softBox(.82, .55, .08, mat(0x142e4c, .26), 0, .05, .312);
       screenMesh.name = 'screen'; // poseAnim 按名让遥控屏面微脉冲（深色内嵌片，亮条压在其前脸）
       g.add(screenMesh);
       // 屏幕数据亮条两道：长绿条 + 短橙条模仿仪表读数（深色内嵌片前脸 z=0.36 同层）
@@ -702,33 +529,31 @@ export function buildIcon(kind: string, p: any = {}) {
       g.add(ant);
       // 天线顶端 kontrast 小球（acc 色），与银杆形成明暗对比点
       g.add(blob(0.06, 0.06, 0.06, acc, 0.42, 0.73, 0));
-      g.add(blob(0.09, 0.09, 0.09, acc, -0.25, -0.42, 0.1));
-      g.add(blob(0.09, 0.09, 0.09, mat(0xe85d75, 0.4), 0.05, -0.42, 0.1));
-      g.add(blob(0.09, 0.09, 0.09, mat(0x7bc47f, 0.4), 0.35, -0.42, 0.1));
+      g.add(blob(.071, .071, .04, acc, -.272, -.35, .307));
+      g.add(blob(0.09, 0.09, 0.09, mat(0xe85d75, 0.4), 0, -.35, .307));
+      g.add(blob(0.09, 0.09, 0.09, mat(0x7bc47f, 0.4), .272, -.35, .307));
       break;
     }
     case 'shop': {
-      g.add(mesh(new THREE.BoxGeometry(1.1, 0.8, 0.7), main, 0, -0.15, 0));
-      const roof = mesh(new THREE.CylinderGeometry(0.6, 0.6, 1.2, 3, 1), acc, 0, 0.4, 0);
-      roof.rotation.z = Math.PI / 2; roof.rotation.x = Math.PI / 2;
-      g.add(roof);
-      // 遮阳篷红白条纹：前檐一排交替方块棚条斜向盖出
-      const stripeRed = mat(0xd94f4f, 0.55);
-      const stripeWhite = mat(0xf7f3e8, 0.55);
-      for (let i = 0; i < 6; i++) {
-        const strip = mesh(new THREE.BoxGeometry(0.19, 0.05, 0.42), i % 2 ? stripeWhite : stripeRed, -0.46 + i * 0.185, 0.52, 0.42);
-        strip.rotation.x = 0.45;
-        g.add(strip);
+      g.rotation.set(.15, -.26, 0);
+      g.add(softBox(1.08, .9, .74, ivory, 0, -.042, 0, .07));
+      g.add(softBox(1.164, .104, .85, lagoon, 0, -.497, 0));
+      g.add(softBox(.323, .628, .096, dark, .24, -.14, .386));
+      g.add(softBox(.242, .464, .067, lagoon, .24, -.164, .424));
+      g.add(blob(.036, .036, .036, acc, .313, -.18, .46));
+      g.add(softBox(.444, .344, .066, dark, -.242, -.081, .39));
+      for (const x of [-.333, -.149]) g.add(softBox(.151, .264, .035, main, x, -.081, .425));
+      g.add(softBox(.52, .057, .173, lagoon, -.24, -.275, .398));
+      for (let i = -3; i <= 3; i++) {
+        const paint = i % 2 ? cherry : ivory;
+        const panel = softBox(.181, .102, 1.05, paint, i * .178, .449, .082);
+        panel.rotation.x = .29;
+        g.add(panel, blob(.09, .121, .048, paint, i * .178, .296, .574));
       }
-      // 招牌小板挂在棚下：两根吊绳 + 一块木牌
-      for (const cx of [-0.18, 0.18]) {
-        g.add(cyl(0.015, 0.015, 0.16, dark, cx, 0.38, 0.42, 8));
-      }
-      g.add(mesh(new THREE.BoxGeometry(0.5, 0.2, 0.04), mat(0x8a5a3c, 0.7), 0, 0.2, 0.42));
-      g.add(mesh(new THREE.BoxGeometry(0.36, 0.06, 0.02), mat(0xf7f3e8, 0.6), 0, 0.2, 0.45));
       break;
     }
     case 'restaurant': {
+      g.rotation.set(.25, -.14, 0);
       g.add(mesh(new THREE.CylinderGeometry(0.5, 0.42, 0.12, 24), mat(0xf7f3e8, 0.6), 0, -0.2, 0));
       // 罩下餐盘凸沿：盘缘一圈环凸起
       g.add(tore(0.5, 0.04, mat(0xf7f3e8, 0.6), 0, -0.16, 0, Math.PI / 2));
@@ -746,27 +571,31 @@ export function buildIcon(kind: string, p: any = {}) {
       break;
     }
     case 'boatIcon': {
-      g.add(blob(0.75, 0.3, 0.4, main, 0, -0.25, 0));
-      // 舷边条：船体前舷沿一条木条 + 两根短柱撑起，作出舷缘层次
-      const railM = mat(0x8a5a3c, 0.7);
-      const railF = mesh(new THREE.BoxGeometry(1.25, 0.06, 0.05), railM, 0, -0.05, 0.33);
-      railF.rotation.z = 0.03;
-      g.add(railF);
-      const railB = mesh(new THREE.BoxGeometry(1.25, 0.06, 0.05), railM, 0, -0.05, -0.33);
-      railB.rotation.z = 0.03;
-      g.add(railB);
-      for (const px of [-0.4, 0, 0.4]) {
-        g.add(cyl(0.02, 0.02, 0.12, railM, px, -0.05, 0.33, 8));
+      const hull = new THREE.Shape();
+      hull.moveTo(-.76, -.024);
+      hull.quadraticCurveTo(-.65,-.48,-.39,-.49);
+      hull.lineTo(.35,-.49);
+      hull.quadraticCurveTo(.6,-.45,.79,-.024);
+      hull.closePath();
+      const railM = mat(0x844137,.61);
+      g.add(extrude(hull,.39,mat(0xec6342),0,0,0,.048));
+      g.add(softBox(1.66,.088,.56,railM,0,.026,0),softBox(1.56,.086,.514,acc,0,-.055,0));
+      for (const x of [-.39,0,.39]) {
+        g.add(tore(.101,.023,mat(0xffc557),x,-.245,.25));
+        g.add(blob(.092,.092,.022,mat(0x164968),x,-.245,.246));
       }
       g.add(mesh(new THREE.CylinderGeometry(0.04, 0.05, 0.95, 10), railM, -0.15, 0.3, 0));
       // 三角帆面：Extrude 三角轮廓立在桅后，下角收向船尾
       const sailShape = new THREE.Shape();
       sailShape.moveTo(0, 0);
-      sailShape.lineTo(0.52, -0.02);
-      sailShape.lineTo(0.04, 0.58);
+      sailShape.quadraticCurveTo(.306,.029,.52,-.02);
+      sailShape.quadraticCurveTo(.186,.263,.04,.58);
       sailShape.closePath();
       const sailMesh = extrude(sailShape, 0.04, mat(0xf7f3e8, 0.7), -0.14, 0.22, 0, 0.01);
       sailMesh.name = 'sail'; // poseAnim 按名让船帆鼓动
+      const sailBand = new THREE.Shape();
+      sailBand.moveTo(.018,.067); sailBand.lineTo(.37,.053); sailBand.lineTo(.278,.137); sailBand.lineTo(.021,.14);
+      sailMesh.add(extrude(sailBand,.016,lagoon,0,0,.045,.003));
       g.add(sailMesh);
       // 帆骨细杆：底横桁一根 + 沿斜边一根，外加桅顶小旗示意
       const boom = cyl(0.025, 0.025, 0.55, railM, 0.12, 0.24, 0, 8);
@@ -778,18 +607,27 @@ export function buildIcon(kind: string, p: any = {}) {
     }
     case 'sub': {
       // 历史潜艇图标（无运行时引用，仅补齐资源迁移）：艇身 + 指挥塔 + 螺旋桨 + 尾翼
-      g.add(blob(0.85, 0.3, 0.34, mat(0x3d6a8a, 0.45), 0, 0, 0));
+      g.rotation.set(.15,-.29, .106);
+      g.add(blob(.85,.347,.36,mat(0xf79035,.45)));
+      g.add(blob(.674,.124,.29,ivory,-.016,-.188,.002));
+      g.add(softBox(.269,.097,.121,lagoon,-.159,.912,0));
+      g.add(blob(.057,.069,.069,ivory,-.29,.91,0));
       boxIcon(g, 0.42, 0.28, 0.3, mat(0x2a4a66, 0.5), -0.08, 0.34, 0);
       g.add(mesh(new THREE.CylinderGeometry(0.035, 0.045, 0.5, 8), mat(0x22303f, 0.5), -0.08, 0.68, 0));
-      g.add(finFan(0.42, 0.34, 0.06, mat(0x2a4a66, 0.5), 0.82, 0.12, 0, 0.5, 'round'));
-      g.add(finFan(0.42, 0.3, 0.06, mat(0x7fb3d5, 0.45), 0.95, -0.05, 0, Math.PI - 0.4, 'round'));
+      g.add(blob(.174,.091,.126,lagoon,.798,0,0));
+      const fin = blob(.193,.065,.07,cherry,.73,.154,.01);
+      fin.rotation.z=.76;
+      g.add(fin);
+
       // 舷窗三枚小圆窗：浅色盘 + 深色圈边，贴在艇身正面
       for (let i = 0; i < 3; i++) {
-        const wx = -0.45 + i * 0.3;
-        const win = cyl(0.07, 0.07, 0.03, mat(0xbfe8ff, 0.25), wx, 0.02, 0.31, 16);
+        const wx = -.412 + i * .345;
+        const z = .361*Math.sqrt(1-(wx/.85)**2);
+        const win = cyl(.092,.094,.052,mat(0x26649b,.28),wx,.02,z,18);
+        g.add(blob(.025,.021,.015,ivory,wx-.04,.056,z+.034));
         win.rotation.x = Math.PI / 2;
         g.add(win);
-        g.add(tore(0.07, 0.015, mat(0x22303f, 0.5), wx, 0.02, 0.325));
+        g.add(tore(.096,.023,dark,wx,.02,z+.021));
       }
       // 指挥塔窗一道：塔前一条亮窗带
       g.add(mesh(new THREE.BoxGeometry(0.3, 0.07, 0.03), mat(0xbfe8ff, 0.25), -0.08, 0.38, 0.16));
@@ -810,11 +648,21 @@ export function buildIcon(kind: string, p: any = {}) {
       break;
     }
     case 'crop': {
-      g.add(mesh(new THREE.CylinderGeometry(0.45, 0.35, 0.3, 16), mat(0x8a5a3c, 0.8), 0, -0.3, 0));
+      g.rotation.x=.23;
+      g.add(mesh(tintHeight(new THREE.CylinderGeometry(.45,.35,.3,24),0xc44635,0xffb260),mat(0xffffff,.52,{vertexColors:true}),0,-.3,0));
+      g.add(tore(.387,.016,ivory,0,-.349,0,Math.PI/2));
       // 盆口唇沿一圈 + 土面深色圆盘
-      g.add(tore(0.45, 0.045, mat(0x74452e, 0.8), 0, -0.15, 0, Math.PI / 2));
+      g.add(tore(0.45, 0.045, mat(0xe65b43, .69), 0, -0.15, 0, Math.PI / 2));
       g.add(cyl(0.4, 0.4, 0.04, mat(0x3a2a1c, 0.9), 0, -0.14, 0, 20));
-      const leafM = mat(p.leaf ?? 0x5da65a, 0.6);
+      const leafM = mat(p.leaf ?? 0x53ab52, .58);
+      g.add(tubeAlong([[0,-.12,0],[.028,.153,.011],[0,.394,0]],.017,mat(0x3b9160)));
+      for(let i=0;i<5;i++) {
+        const a=i*Math.PI*.4;
+        const petal = blob(.064,.091,.042,cherry,-Math.sin(a)*.087,.393+Math.cos(a)*.087,.027);
+        petal.rotation.z = a;
+        g.add(petal);
+      }
+      g.add(blob(.066,.065,.038,acc,0,.393,.073));
       const stemM = mat(0x3e7a3c, 0.65);
       for (let i = 0; i < 5; i++) {
         const a = (i / 5) * Math.PI * 2;
@@ -830,8 +678,11 @@ export function buildIcon(kind: string, p: any = {}) {
       break;
     }
     case 'material': {
-      g.add(blob(0.34, 0.3, 0.3, main, -0.15, 0.05, 0));
-      g.add(blob(0.24, 0.22, 0.22, acc, 0.3, -0.15, 0.1));
+      g.rotation.set(.09, -.12, -.04);
+      const ore = mesh(tintHeight(new THREE.DodecahedronGeometry(.346,0),0x194969,0x11e3cd),mat(0xffffff,.4,{vertexColors:true}),-.15,.05,0);
+      ore.rotation.z=.27;
+      g.add(ore);
+      g.add(mesh(new THREE.DodecahedronGeometry(.246, 0), acc, .246, -.15, .16));
       g.add(blob(0.18, 0.16, 0.16, mat(0xdfe6ef, 0.4), 0.05, 0.35, -0.1));
       // 八面体晶体：平 shading 出刻面高光感，配一颗小亮点示意反光面
       const crystal = mesh(new THREE.OctahedronGeometry(0.2, 0), mat(0x8fd8ef, 0.15, { flatShading: true }), 0.32, 0.32, -0.08);
@@ -843,11 +694,17 @@ export function buildIcon(kind: string, p: any = {}) {
       break;
     }
     case 'amulet': {
+      g.add(blob(.268, .339, .151, acc, 0,-.25,-.016));
       const cord = mesh(new THREE.TorusGeometry(0.42, 0.05, 10, 28), mat(0x8a5a3c, 0.7), 0, 0.15, 0);
       g.add(cord);
       g.add(blob(0.24, 0.3, 0.16, main, 0, -0.25, 0));
       g.add(blob(0.08, 0.08, 0.08, acc, 0, -0.25, 0.16));
       // 绳结两道交叉细管：吊坠顶前交叉压成结花
+      g.add(tore(.158,.018,ivory,0,-.25,.119));
+      for(let j=0;j<8;j++) {
+        const a=j*Math.PI/4;
+        g.add(blob(.022,.022,.023,lagoon,Math.sin(a)*.168,-.25+.184*Math.cos(a),.134));
+      }
       const knotM = mat(0x5d3d26, 0.75);
       for (const rz of [0.7, -0.7]) {
         const knotBar = cyl(0.022, 0.022, 0.24, knotM, 0, -0.02, 0.14, 8);
@@ -873,10 +730,12 @@ export function buildIcon(kind: string, p: any = {}) {
         g.add(tick);
       }
       // 长针一根（保留原斜指）+ 短针一根 + 中心轴帽；长针命名 hand 供 poseAnim 摆动扫表
-      const hand = fin(0.3, 0.06, 0.05, dark, 0.12, 0.12, 0.12, 0.8);
+      const hand = new THREE.Group();
+      hand.rotation.z = -.76;
+      hand.add(fin(.065, .345, .026, dark, 0, .164, .12));
       hand.name = 'hand';
       g.add(hand);
-      g.add(fin(0.18, 0.05, 0.04, mat(0xe85d75, 0.45), -0.08, -0.08, 0.12, 2.4));
+      g.add(fin(.054, .234, .033, cherry, -.082, -.082, .12, 2.36));
       g.add(blob(0.05, 0.05, 0.04, dark, 0, 0, 0.13));
       // 顶部表冠：连接柄 + 齿圈（小方块齿绕圆柱一周）
       g.add(cyl(0.045, 0.045, 0.12, main, 0, 0.56, 0, 10));
@@ -891,7 +750,16 @@ export function buildIcon(kind: string, p: any = {}) {
       break;
     }
     case 'boss': {
-      g.add(blob(0.5, 0.34, 0.3, main, 0, 0, 0));
+      const core = mesh(tintHeight(new THREE.SphereGeometry(1, 24, 14), 0x72efe4, 0x453584),
+        mat(0xffffff, .39, { vertexColors: true }));
+      core.scale.set(.50, .34, .30);
+      g.add(core);
+      for (const side of [-1,1]) {
+        const ear = blob(.16,.066,.025,acc,.117,-.086,side*.289);
+        ear.rotation.z=-.34;
+        g.add(ear);
+        for(let i=0;i<3;i++) g.add(blob(.024,.024,.015,ivory,.053+.082*i,.148-.024*i,side*.266));
+      }
       g.add(fin(0.35, 0.2, 0.08, acc, 0.05, 0.42, 0, 0.3));
       // 背鳍齿三枚：沿背线小锥斜刺，衬出锯齿轮廓
       for (const [fx, fy, frz] of [[-0.28, 0.3, -0.35], [-0.08, 0.38, -0.1], [0.18, 0.36, 0.25]]) {
@@ -902,6 +770,7 @@ export function buildIcon(kind: string, p: any = {}) {
       const bossEyeMesh = blob(0.09, 0.09, 0.09, mat(0xe74c3c, 0.3), -0.35, 0.08, 0.3);
       bossEyeMesh.name = 'bossEye'; // poseAnim 按名让怒目脉冲
       g.add(bossEyeMesh);
+      g.add(blob(.041,.046,.026,dark,-.375,.087,.375), blob(.021,.02,.012,ivory,-.384,.105,.399));
       // 怒眉斜条：眼上一道下压斜眉
       const brow = mesh(new THREE.BoxGeometry(0.22, 0.05, 0.03), dark, -0.35, 0.22, 0.26);
       brow.rotation.z = -0.45;
@@ -913,7 +782,9 @@ export function buildIcon(kind: string, p: any = {}) {
       break;
     }
     case 'debt': {
-      const sheet = mesh(new THREE.BoxGeometry(0.7, 0.95, 0.06), mat(0xf7f3e8, 0.8), 0, 0, 0);
+      g.rotation.z = .14;
+      const sheet = softBox(.71, .96, .066, ivory);
+      g.add(softBox(.733, .97, .064, lagoon, -.057, -.033, -.056));
       g.add(sheet);
       // 纸面折角：右上一只三角折面盖住纸角
       const foldShape = new THREE.Shape();

@@ -26,6 +26,7 @@
  * opts.seed 为确定性散布种子（默认 7），所有散布走盆内 LCG，不用 Math.random。
  */
 import * as THREE from 'three';
+import { farmBeam } from '../finish.ts';
 import { mat, mesh, blob, stone, fin, taperedTube } from '../base.ts';
 
 /** 叠字锚点（模型坐标）：名牌板中心与尺寸、土面作物基点线 y。
@@ -44,20 +45,20 @@ export function buildFarmBed(p: any = {}, opts: any = {}) {
   };
 
   /* ---------- 材质 ---------- */
-  const woodM = mat(p.wood ?? 0x9a6b40, 0.72); // 床板、脚梁
-  const woodDarkM = mat(p.woodDark ?? 0x6e4a2c, 0.78); // 角柱、水槽、门框等深色木件
+  const woodM = mat(p.wood ?? 0xcd8851, 0.72); // 床板、脚梁
+  const woodDarkM = mat(p.woodDark ?? 0x834539, 0.78); // 角柱、水槽、门框等深色木件
   const soilM = mat(p.soil ?? 0x5d4330, 0.95); // 土层与垄脊
   const soilDarkM = mat(new THREE.Color(p.soil ?? 0x5d4330).multiplyScalar(0.72), 0.95); // 土面碎粒、草根土团
-  const grainM = mat(new THREE.Color(p.woodDark ?? 0x6e4a2c).multiplyScalar(0.82), 0.85); // 板面木纹短划
+  const grainM = mat(new THREE.Color(p.woodDark ?? 0x834539).multiplyScalar(0.82), 0.85); // 板面木纹短划
   const gapM = mat(0x2f2117, 0.95); // 板缝与接触阴影细条
-  const waterM = mat(p.water ?? 0x6fa8b8, 0.22, { transparent: true, opacity: 0.88 }); // 槽内水体正面带
-  const waterTopM = mat(new THREE.Color(p.water ?? 0x6fa8b8).lerp(new THREE.Color(0xffffff), 0.35), 0.18, { transparent: true, opacity: 0.92 }); // 水面高光与涟漪
+  const waterM = mat(p.water ?? 0x30bebb, 0.22, { transparent: true, opacity: 0.88 }); // 槽内水体正面带
+  const waterTopM = mat(new THREE.Color(p.water ?? 0x30bebb).lerp(new THREE.Color(0xffffff), 0.35), 0.18, { transparent: true, opacity: 0.92 }); // 水面高光与涟漪
   const nailM = mat(0x4a5058, 0.4, { metalness: 0.6 }); // 钉点、铰链条
   const stoneM = mat(0x9aa0a4, 0.85); // 脚边圆石与土面小石
   const stoneDarkM = mat(0x7d848a, 0.85);
   const shellM = mat(0xf3e6c8, 0.5); // 土面贝壳
   const shellDarkM = mat(0xd9c49a, 0.55);
-  const bambooM = mat(0xc2a96e, 0.6); // 竹管弯嘴
+  const bambooM = mat(0xebbc5d, 0.6); // 竹管弯嘴
   const bambooDarkM = mat(0x97855a, 0.65); // 竹节箍
   const leafM = mat(0x5da65a, 0.6); // 野草亮叶（与 buildCrop 默认叶色同口径）
   const weedDarkM = mat(0x3e7c4f, 0.65); // 野草暗叶
@@ -65,7 +66,7 @@ export function buildFarmBed(p: any = {}, opts: any = {}) {
   const panelM = mat(0xf7eeda, 0.75); // 名牌空白面板（留给 2D 叠字）
 
   const B = (parent: THREE.Object3D, w: number, h: number, d: number, material: THREE.Material, x: number, y: number, z: number, rz = 0) => {
-    const m = mesh(new THREE.BoxGeometry(w, h, d), material, x, y, z);
+    const m = farmBeam(w, h, d, material, x, y, z);
     m.rotation.z = rz;
     parent.add(m);
     return m;

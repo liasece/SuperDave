@@ -1,16 +1,14 @@
 /**
  * algae.ts — 藻类与深海管虫类程序化模型（独立建造器，聚合注册由主理人统一做）。
  *
- * 形态路线：叶片不用单片硬板，去 crops 那套参数化网格，改用共享原语
- * 拼装——海带叶用 finFan 圆扇与多段 fin 锥叶交替并绕纵轴轻扭，海草细叶
- * 用细长分节锥叶加中肋，宽叶海藻用带波浪轮廓的挤出叶在顶点层弯曲扭转。
+ * 海带、海草和宽叶海藻共用一条弯曲中轴，叶缘起伏、叶肉厚度和叶脉依附于同一组截面。
  * 五个建造器签名均为 buildX(p, opts) → Group；原点在根部底部中心贴地
  * y=0，向上 +Y，正面朝 +Z。整株摇摆组命名 sway0（原点在根部），深海
  * 发光球组命名 glow0（原点在发光球簇中心，便于主理人按名脉冲缩放）。
  * 随机数只走 opts.seed（缺省 7）派生的 LCG，禁用 Math.random。
  */
 import * as THREE from 'three';
-import { mat, mesh, blob, stone, fin, taperedTube, latheMesh, finFan } from './base.ts';
+import { mat, mesh, blob, stone, taperedTube, latheMesh } from './base.ts';
 
 /* ---------- 本地小工具 ---------- */
 
@@ -31,7 +29,6 @@ function shade(color: any, f: number) {
   return c;
 }
 
-const X_AXIS = new THREE.Vector3(1, 0, 0);
 const Y_AXIS = new THREE.Vector3(0, 1, 0);
 const Z_AXIS = new THREE.Vector3(0, 0, 1);
 const qAxis = (axis: THREE.Vector3, a: number) => new THREE.Quaternion().setFromAxisAngle(axis, a);
@@ -92,215 +89,63 @@ function placeLeaf(parent: THREE.Group, leaf: THREE.Group, pos: any[], az: numbe
   return holder;
 }
 
-/**
- * 分节锥叶：5 节扁锥顺弯曲轴线逐节叠排，宽度按纺锤剖面并叠正弦调制成波浪
- * 叶缘，节心 Z 错位成波浪面，整叶绕长轴渐进扭转；中肋沿轴线贴正面走，
- * 可选侧脉自肋向叶缘斜伸。局部 +Y 为叶轴、弯向 +X、叶面朝 +Z。
- */
-function segmentedLeaf(o: any): THREE.Group {
-  const len = o.len, width = o.width;
-  const thick = o.thick ?? 0.03;
-  const bend = o.bend ?? 0.4;
-  const twist = o.twist ?? 0;
-  const segN = o.segN ?? 5;
-  const waveZ = o.waveZ ?? 0.02;
-  const waveFreq = o.waveFreq ?? 1.6;
-  const waveWidth = o.waveWidth ?? 0.18;
-  const phase = o.phase ?? 0;
-  const ribMat = o.ribMaterial ?? o.material;
-  const samples = spineSamples(len, bend, 24);
-  const profile = (t: number) => Math.max(0.1, Math.sin(Math.PI * (0.05 + 0.95 * Math.pow(t, 0.85))));
-  const zWaveAt = (t: number) => waveZ * Math.sin(phase + t * waveFreq * Math.PI * 2) * (0.25 + 0.75 * t);
-  const g = new THREE.Group();
+type Blade = {
+  len: number; width: number; thick: number; bend: number; twist: number;
+  phase: number; waveFreq?: number; waveAmp?: number; fold?: number;
+  material: THREE.MeshStandardMaterial; veins?: number;
+};
 
-  for (let i = 0; i < segN; i++) {
-    const tm = (i + 0.5) / segN;
-    const c = spineAt(samples, tm);
-    const fr = leafFrame(tm, bend, twist);
-    const wob = 1 + waveWidth * Math.sin(phase * 1.7 + tm * waveFreq * 2 * Math.PI + 0.9);
-    const wSeg = Math.max(width * 0.12, width * profile(tm) * wob);
-    const f = fin(wSeg, (len / segN) * 1.55, thick * (0.5 + 0.65 * profile(tm)), o.material, c.x, c.y, zWaveAt(tm), -fr.a);
-    // 先绕自身长轴扭、再顺轴线弯：rotation.z 由 fin 给定，补上四元数复合扭转
-    f.quaternion.copy(qAxis(Z_AXIS, -fr.a).multiply(qAxis(Y_AXIS, fr.tw)));
-    g.add(f);
-  }
-
-  const ribPointAt = (t: number, offScale = 1) => {
-    const p = spineAt(samples, t);
-    const fr = leafFrame(t, bend, twist);
-    const off = Math.max(0.006, thick * 0.48 * profile(t)) * offScale;
-    return [p.x + fr.N.x * off, p.y + fr.N.y * off, zWaveAt(t) + fr.N.z * off];
+/** 连续闭合截面避免分段叶片在侧面断开。叶色按弧长插值，迎光面和中脉各自提亮。 */
+function blade(o: Blade): THREE.Group {
+  const samples = spineSamples(o.len,o.bend);
+  const root = new THREE.Group();
+  const positions: number[] = [], colors: number[] = [], indices: number[] = [];
+  const slices = 18, count = 10;
+  const base = o.material.color.clone().lerp(new THREE.Color(0x0a485e),.58);
+  const tip = o.material.color.clone().lerp(new THREE.Color(0x9be864),.46);
+  const point = (t:number,u:number,v:number) => {
+    const c = spineAt(samples,t);
+    const {W,N} = leafFrame(t,o.bend,o.twist);
+    const profile = Math.pow(Math.sin(Math.PI*t),.71);
+    const wave = Math.sin(o.phase + t*(o.waveFreq??1.8)*Math.PI*2 + u*.9);
+    const offset = u*o.width*.5*(profile+.016)*(1+wave*.16);
+    const fold = (1-Math.abs(u)) * (o.fold??.012);
+    const z = (.5*o.thick*v + fold + (o.waveAmp??.022)*wave*(.32+.68*Math.abs(u)))*profile;
+    return new THREE.Vector3(c.x,c.y,0).addScaledVector(W,offset).addScaledVector(N,z);
   };
-  const ribPts: any[] = [];
-  for (let k = 0; k <= 4; k++) ribPts.push(ribPointAt(k / 4));
-  const ribR = o.ribRadius ?? Math.max(0.007, width * 0.05);
-  g.add(taperedTube(ribPts, (t: number) => Math.max(0.004, ribR * (1 - 0.55 * t)), ribMat, 20, 6));
-
-  // 侧脉：自中肋向两侧叶缘斜伸并向叶梢偏，末点停在缘内七成处避免穿出叶缘
-  const veinTs = [0.3, 0.5, 0.7].slice(0, o.veins ?? 0);
-  for (const t of veinTs) {
-    const fr = leafFrame(t, bend, twist);
-    const start = ribPointAt(t, 0.85);
-    const spEnd = spineAt(samples, Math.min(1, t + 0.11));
-    const half = width * 0.5 * profile(t) * 0.7;
-    const offEnd = Math.max(0.005, thick * 0.36 * profile(t));
-    for (const side of [-1, 1]) {
-      const end = [
-        spEnd.x + fr.W.x * side * half + fr.N.x * offEnd,
-        spEnd.y + fr.W.y * side * half + fr.N.y * offEnd,
-        zWaveAt(t) + fr.W.z * side * half + fr.N.z * offEnd,
-      ];
-      const mid = [
-        (start[0] + end[0]) / 2 + fr.N.x * 0.006,
-        (start[1] + end[1]) / 2 + fr.N.y * 0.006,
-        (start[2] + end[2]) / 2 + fr.N.z * 0.006,
-      ];
-      g.add(taperedTube([start, mid, end], (tt: number) => Math.max(0.003, (o.veinRadius ?? 0.008) * (1 - tt * 0.45)), o.veinMaterial ?? ribMat, 8, 5));
+  for (let i=0;i<=slices;i++) {
+    const t=i/slices;
+    const color = t<.65 ? base.clone().lerp(o.material.color,t/.65) : o.material.color.clone().lerp(tip,(t-.65)/.35);
+    for (let j=0;j<count;j++) {
+      const a=j*Math.PI*2/count;
+      const u=Math.sin(a), v=Math.cos(a);
+      const pos=point(t,u,v);
+      positions.push(pos.x,pos.y,pos.z);
+      const tone=color.clone().multiplyScalar(.91+.12*u+.1*v);
+      if (j===0) tone.lerp(tip,.45);
+      colors.push(tone.r,tone.g,tone.b);
+      if (i) {
+        const p=i*count+j,q=i*count+(j+1)%count;
+        indices.push(p-count,q-count,p,q-count,q,p);
+      }
     }
   }
-  return g;
-}
-
-/**
- * 扇形叶（finFan round 两段铰接）：近段直立、远段在关节处折弯并加大扭转，
- * 折痕即叶片弯曲的转折，远比整片平放的硬板像活叶。finFan 轮廓总宽约
- * 为参数 h 的 0.55 倍，故 h 按目标宽反推。
- */
-function finFanLeaf(o: any): THREE.Group {
-  const len = o.len, width = o.width;
-  const thick = o.thick ?? 0.03;
-  const bend = o.bend ?? 0.5;
-  const twist = o.twist ?? 0;
-  const g = new THREE.Group();
-  const lp = len * 0.58, ld = len * 0.52;
-  const hParam = (w: number) => w / 0.55;
-
-  const m1 = finFan(lp, hParam(width), thick, o.material, 0, 0, 0, 0, 'round');
-  const q1 = qAxis(Z_AXIS, Math.PI / 2).multiply(qAxis(X_AXIS, twist * 0.35));
-  m1.quaternion.copy(q1);
-  g.add(m1);
-
-  const joint = new THREE.Vector3(0, lp * 0.94, 0);
-  const m2 = finFan(ld, hParam(width * 0.84), thick * 0.92, o.material, joint.x, joint.y, joint.z, 0, 'round');
-  const q2 = qAxis(Z_AXIS, Math.PI / 2 - bend).multiply(qAxis(X_AXIS, twist));
-  m2.quaternion.copy(q2);
-  g.add(m2);
-
-  const n1 = new THREE.Vector3(0, 0, 1).applyQuaternion(q1);
-  const n2 = new THREE.Vector3(0, 0, 1).applyQuaternion(q2);
-  const w2 = new THREE.Vector3(0, 1, 0).applyQuaternion(q2);
-  const d2 = new THREE.Vector3(1, 0, 0).applyQuaternion(q2);
-  const off = thick * 0.62;
-  const ribVecs = [
-    n1.clone().multiplyScalar(off * 0.7),
-    joint.clone().multiplyScalar(0.5).addScaledVector(n1, off),
-    joint.clone().addScaledVector(n1, off * 0.9),
-    joint.clone().addScaledVector(d2, ld * 0.45).addScaledVector(n2, off),
-    joint.clone().addScaledVector(d2, ld * 0.92).addScaledVector(n2, off * 0.55),
-  ];
-  const ribR = o.ribRadius ?? Math.max(0.007, width * 0.05);
-  g.add(taperedTube(ribVecs.map((v: THREE.Vector3) => v.toArray()), (t: number) => Math.max(0.004, ribR * (1 - 0.55 * t)), o.ribMaterial ?? o.material, 20, 6));
-
-  if (o.veins) {
-    const start = joint.clone().addScaledVector(d2, ld * 0.36).addScaledVector(n2, off * 0.9);
-    for (const side of [-1, 1]) {
-      const end = start.clone().addScaledVector(w2, side * width * 0.3).addScaledVector(d2, ld * 0.18);
-      const mid = start.clone().addScaledVector(w2, side * width * 0.16).addScaledVector(d2, ld * 0.08).addScaledVector(n2, 0.004);
-      g.add(taperedTube([start.toArray(), mid.toArray(), end.toArray()], (t: number) => Math.max(0.003, (o.veinRadius ?? 0.008) * (1 - t * 0.45)), o.veinMaterial ?? o.ribMaterial ?? o.material, 8, 5));
-    }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+  geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  root.add(mesh(geo,mat(0xffffff,.63,{vertexColors:true,flatShading:false,side:THREE.DoubleSide})));
+  const rib = mat(tip,.68);
+  for(const t of [.22,.405,.59].slice(0,o.veins??0)) for(const side of [-1,1]) {
+    const points = [0,.25,.5,.78].map(u=>point(t+u*.22,side*u,Math.sqrt(1-u*u)).toArray());
+    root.add(taperedTube(points,u => o.width*.017*(1-.84*u),rib,8,5));
   }
-  return g;
-}
-
-/**
- * 宽叶海藻叶：Extrude 波浪轮廓定叶缘（两侧正弦调制不同相，缘呈波浪），
- * 顶点层再按同一叶轴线弯曲、沿长轴扭转并给叶缘加 Z 波与中肋隆起，
- * 法向同步旋转以保留平滑光照。局部 +Y 为叶轴、弯向 +X、正面朝 +Z。
- */
-function wavyBroadLeaf(o: any): THREE.Group {
-  const len = o.len, width = o.width;
-  const thick = o.thick ?? 0.035;
-  const bend = o.bend ?? 0.55;
-  const twist = o.twist ?? 0.4;
-  const waveAmp = o.waveAmp ?? 0.03;
-  const waveFreq = o.waveFreq ?? 1.8;
-  const phase = o.phase ?? 0;
-  const fold = o.fold ?? 0.02;
-  const samples = spineSamples(len, bend, 24);
-
-  const halfAt = (t: number, side: number) => {
-    const prof = Math.pow(Math.max(0, Math.sin(Math.PI * (0.04 + 0.92 * Math.pow(t, 0.9)))), 0.75);
-    const wav = 1 + 0.17 * Math.sin(phase + (side > 0 ? 0 : 1.3) + t * waveFreq * 2 * Math.PI);
-    return Math.max(0.006, (width / 2) * prof * wav);
-  };
-
-  const shape = new THREE.Shape();
-  shape.moveTo(0, 0);
-  const NS = 14;
-  for (let i = 1; i <= NS; i++) shape.lineTo(halfAt(i / NS, 1), (i / NS) * len);
-  shape.lineTo(0, len);
-  for (let i = NS - 1; i >= 1; i--) shape.lineTo(-halfAt(i / NS, -1), (i / NS) * len);
-  shape.closePath();
-
-  const geo = new THREE.ExtrudeGeometry(shape, {
-    depth: thick, bevelEnabled: true,
-    bevelSize: thick * 0.45, bevelThickness: thick * 0.3, bevelSegments: 1, steps: 1,
-  });
-  geo.translate(0, 0, -thick / 2);
-
-  const deformFull = (x: number, y: number, z: number) => {
-    const t = THREE.MathUtils.clamp(y / len, 0, 1);
-    const sp = spineAt(samples, t);
-    const fr = leafFrame(t, bend, twist);
-    const edge = Math.min(1, Math.abs(x) / Math.max(width * 0.5, 0.01));
-    const wave = waveAmp * Math.sin(phase * 2.3 + t * waveFreq * 2 * Math.PI + (x >= 0 ? 0 : 1.15)) * (0.2 + 0.8 * edge) * (0.25 + 0.75 * t);
-    const ridge = fold * (1 - edge) * (0.3 + 0.7 * t);
-    const pos = new THREE.Vector3(sp.x, sp.y, 0).addScaledVector(fr.W, x).addScaledVector(fr.N, z + wave + ridge);
-    return { pos, fr };
-  };
-
-  const posAttr: any = geo.attributes.position;
-  const norAttr: any = geo.attributes.normal;
-  const nv = new THREE.Vector3();
-  for (let i = 0; i < posAttr.count; i++) {
-    const x = posAttr.getX(i), y = posAttr.getY(i), z = posAttr.getZ(i);
-    const { pos, fr } = deformFull(x, y, z);
-    posAttr.setXYZ(i, pos.x, pos.y, pos.z);
-    if (norAttr) {
-      nv.set(norAttr.getX(i), norAttr.getY(i), norAttr.getZ(i));
-      nv.applyQuaternion(qAxis(Z_AXIS, -fr.a).multiply(qAxis(Y_AXIS, fr.tw)));
-      norAttr.setXYZ(i, nv.x, nv.y, nv.z);
-    }
-  }
-  posAttr.needsUpdate = true;
-  if (norAttr) norAttr.needsUpdate = true;
-
-  const g = new THREE.Group();
-  g.add(mesh(geo, o.material));
-
-  // 中肋与侧脉同走变形后的叶面（输入 z 取在叶面之上，管径一半嵌进叶面、一半探出）
-  const ribPts: any[] = [];
-  for (let k = 0; k <= 4; k++) ribPts.push(deformFull(0, (k / 4) * len, thick).pos.toArray());
-  const ribR = o.ribRadius ?? Math.max(0.008, width * 0.035);
-  g.add(taperedTube(ribPts, (t: number) => Math.max(0.004, ribR * (1 - 0.55 * t)), o.ribMaterial ?? o.material, 20, 6));
-  for (const t of [0.3, 0.52, 0.72].slice(0, o.veins ?? 3)) {
-    for (const side of [-1, 1]) {
-      const start = deformFull(0, t * len, thick * 0.95).pos;
-      const mid = deformFull(side * halfAt(t, side) * 0.42, Math.min(1, t + 0.055) * len, thick * 0.95).pos;
-      const end = deformFull(side * halfAt(t, side) * 0.76, Math.min(1, t + 0.11) * len, thick * 0.9).pos;
-      g.add(taperedTube([start.toArray(), mid.toArray(), end.toArray()], (tt: number) => Math.max(0.003, (o.veinRadius ?? 0.009) * (1 - tt * 0.45)), o.veinMaterial ?? o.ribMaterial ?? o.material, 8, 5));
-    }
-  }
-  return g;
+  return root;
 }
 
 /* ---------- 1. 高海带 ---------- */
 
-/**
- * 高海带：中央主茎自根微弯爬升约 1.6，沿茎按黄金角螺旋交错生 6 片宽叶
- * （finFan 扇叶与分节锥叶交替，朝外展开并绕轴轻扭），茎中上部侧挂
- * 4 颗气囊小球借短柄悬着，根部一团盘结短管作 holdfast。整株进 sway0。
- */
 export function buildKelp(p: any = {}, opts: any = {}): THREE.Group {
   const rng = makeRng(opts.seed ?? 7);
   const root = new THREE.Group();
@@ -309,7 +154,6 @@ export function buildKelp(p: any = {}, opts: any = {}): THREE.Group {
   const bodyM = mat(p.body ?? 0x3e9a6a, 0.58);
   const darkM = mat(p.dark ?? 0x2a6b45, 0.62);
   const accentM = mat(p.accent ?? 0x9db45c, 0.45);
-  const ribM = mat(shade(p.dark ?? 0x2a6b45, 0.72), 0.6);
   const stemM = mat(shade(p.body ?? 0x3e9a6a, 0.78), 0.6);
 
   // 固着根：中心瘤压在茎基，再放 6 根短管向外盘结抓地
@@ -331,24 +175,18 @@ export function buildKelp(p: any = {}, opts: any = {}): THREE.Group {
   const stemCurve = new THREE.CatmullRomCurve3(stemPts.map((q: any) => new THREE.Vector3(q[0], q[1], q[2])));
 
   // 沿茎螺旋生叶：下叶大而外张、上叶小而直立，扇叶与锥叶交替取材
-  const leafCount = 6;
+  const leafCount = 8;
   for (let i = 0; i < leafCount; i++) {
     const tt = 0.16 + (i / (leafCount - 1)) * 0.76;
     const at = stemCurve.getPoint(tt);
-    const az = i * 2.399 + (rng() - 0.5) * 0.4;
+    const az = (i%2 ? Math.PI : 0) + (rng()-.5)*1.2;
     const lean = 0.9 - tt * 0.55 + (rng() - 0.5) * 0.12;
     const len = 0.82 - tt * 0.28 + (rng() - 0.5) * 0.08;
     const wid = 0.36 - tt * 0.1;
     const bend = 0.45 + rng() * 0.25;
     const twist = (i % 2 ? -1 : 1) * (0.25 + rng() * 0.35);
-    const common = {
-      len, width: wid, thick: 0.032, bend, twist,
-      material: i % 2 ? darkM : bodyM, ribMaterial: ribM, veinMaterial: ribM,
-      phase: i * 1.37,
-    };
-    const leaf = i % 2 === 0
-      ? finFanLeaf({ ...common, veins: 1, veinRadius: 0.007 })
-      : segmentedLeaf({ ...common, segN: 5, waveZ: 0.028, waveFreq: 1.6, veins: 2, veinRadius: 0.007 });
+    const leaf = blade({len,width:wid,thick:.032,bend,twist,material:i%2 ? darkM : bodyM,
+      phase:i*1.37, waveAmp:.028, veins:i%2 ? 2 : 1});
     placeLeaf(sway, leaf, [at.x, at.y, at.z], az, lean);
   }
 
@@ -380,7 +218,6 @@ export function buildSeagrass(p: any = {}, opts: any = {}): THREE.Group {
 
   const bodyM = mat(p.body ?? 0x3e9a6a, 0.58);
   const darkM = mat(p.dark ?? 0x2a6b45, 0.62);
-  const ribM = mat(shade(p.dark ?? 0x2a6b45, 0.7), 0.6);
 
   // 根瘤：棱面石基压低贴地，再缀三颗小根瘤示意匍匐茎节
   sway.add(stone(0.2, 0.055, 0.16, darkM, 0, 0.055, 0));
@@ -395,11 +232,11 @@ export function buildSeagrass(p: any = {}, opts: any = {}): THREE.Group {
     const len = upright ? 0.5 + rng() * 0.06 : 0.4 + rng() * 0.08;
     const lean = upright ? 0.18 + rng() * 0.18 : 0.55 + rng() * 0.3;
     const rB = upright ? 0.03 : 0.07;
-    const leaf = segmentedLeaf({
-      len, width: 0.052 + rng() * 0.018, thick: 0.013, segN: 4,
+    const leaf = blade({
+      len, width: .084 + rng() * .036, thick: 0.013,
       bend: 0.3 + lean * 0.35 + rng() * 0.15, twist: (rng() - 0.5) * 1.1,
-      waveZ: 0.014, waveFreq: 1.7, phase: i * 1.61,
-      material: i % 2 ? darkM : bodyM, ribMaterial: ribM, ribRadius: 0.0055, veins: 0,
+      waveAmp: 0.014, waveFreq: 1.7, phase: i * 1.61,
+      material: i % 2 ? darkM : bodyM, veins: 0,
     });
     placeLeaf(sway, leaf, [Math.cos(az) * rB, 0.045, -Math.sin(az) * rB], az, lean);
   }
@@ -420,7 +257,6 @@ export function buildBroadLeaf(p: any = {}, opts: any = {}): THREE.Group {
 
   const bodyM = mat(p.body ?? 0x3e9a6a, 0.58);
   const darkM = mat(p.dark ?? 0x2a6b45, 0.62);
-  const ribM = mat(shade(p.dark ?? 0x2a6b45, 0.72), 0.6);
 
   sway.add(stone(0.24, 0.065, 0.19, darkM, 0, 0.065, 0));
 
@@ -437,11 +273,11 @@ export function buildBroadLeaf(p: any = {}, opts: any = {}): THREE.Group {
     // 短柄：根瘤向外上爬一小截接入叶基，粗细收分明
     const mid = dir.clone().multiplyScalar(0.03); mid.y = 0.1;
     sway.add(taperedTube([[0, 0.06, 0], mid.toArray(), basePos.toArray()], (t: number) => 0.022 * (1 - t * 0.4) + 0.003, darkM, 10, 8));
-    const leaf = wavyBroadLeaf({
+    const leaf = blade({
       len: s.len + (rng() - 0.5) * 0.05, width: s.width, thick: 0.034,
       bend: s.bend, twist: s.twist, waveAmp: 0.03, waveFreq: 1.8,
       fold: 0.022, phase: i * 1.9 + rng() * 0.5,
-      material: s.material, ribMaterial: ribM, veinMaterial: ribM,
+      material: s.material, veins: 3,
     });
     placeLeaf(sway, leaf, basePos.toArray(), s.az, s.lean);
   }
@@ -461,11 +297,11 @@ export function buildTubeWorms(p: any = {}, opts: any = {}): THREE.Group {
   const root = new THREE.Group();
   const sway = makeSway(root);
 
-  const tubeM = mat(0xf2ede2, 0.55);
-  const ringM = mat(0xd8d2c2, 0.65);
+  const tubeM = mat(p.body ?? 0xffebdc, .48);
+  const ringM = mat(0xf9ae83, .61);
   const rockM = mat(p.dark ?? 0x3a3f3a, 0.9);
   const crownM = mat(p.accent ?? 0xc23b2e, 0.5);
-  const crownTipM = mat(shade(p.accent ?? 0xd84a38, 1.3), 0.45);
+  const crownTipM = mat(0xffbd72,.42,{emissive:0xff784a,emissiveIntensity:.24});
   const crownDarkM = mat(shade(p.accent ?? 0xc23b2e, 0.72), 0.55);
 
   // 岩痂基盘：主痂一团压平，侧边缀四小痂，全部贴地不进摆动组
@@ -554,15 +390,15 @@ export function buildGlowAlgae(p: any = {}, opts: any = {}): THREE.Group {
     transparent: true, opacity: 0.26, depthWrite: false,
   });
 
-  // 叶座基盘 + 一圈向外摊开的暗色小叶（分节锥叶短而弯，梢端下探）
+  // 叶座基盘 + 一圈向外摊开的暗色小叶（叶面短而弯，梢端下探）
   sway.add(stone(0.27, 0.05, 0.22, darkM, 0, 0.05, 0));
   for (let i = 0; i < 7; i++) {
     const az = (i / 7) * Math.PI * 2 + (rng() - 0.5) * 0.3;
-    const leaf = segmentedLeaf({
-      len: 0.22 + rng() * 0.07, width: 0.075, thick: 0.018, segN: 3,
+    const leaf = blade({
+      len: 0.22 + rng() * 0.07, width: 0.075, thick: 0.018,
       bend: 0.85 + rng() * 0.2, twist: (rng() - 0.5) * 0.9,
-      waveZ: 0.012, waveFreq: 1.4, phase: i * 1.53,
-      material: i % 2 ? bodyM : darkM, ribMaterial: darkM, ribRadius: 0.006, veins: 0,
+      waveAmp: 0.012, waveFreq: 1.4, phase: i * 1.53,
+      material: i % 2 ? bodyM : darkM, veins: 0,
     });
     placeLeaf(sway, leaf, [Math.cos(az) * 0.06, 0.04, -Math.sin(az) * 0.06], az, 0.95 + rng() * 0.2);
   }

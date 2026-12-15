@@ -1,10 +1,11 @@
+import { buildTidePalace } from './reefCity.ts';
 /**
  * village-parts.ts — 鲛人村独立组件分发（键 scene:village_* / scene:bg_village）。
  *
  * 2026-12-11 鲛人村场景重构：建筑（village-buildings.ts）、灯笼
  * （village-lanterns.ts）、背景/地面/道具（village-backdrop.ts）三路并行
  * 重新设计为独立单模，本文件只做 subtype → 建造器的分发，把拼合留给
- * 场景层（src/scripts/scenes/village.ts 按世界坐标逐件摆放），与餐厅
+ * 场景层（src/scripts/features/village/view/renderer.ts 按世界坐标逐件摆放），与餐厅
  * restpart、潜水 reefpart 同一口径。构件的 opts.variant/style/kind 由
  * 清单条目给出，palette 只覆盖主色等参数，缺省走各建造器内置配色。
  */
@@ -24,6 +25,7 @@ export function buildVillagePart(subtype: string, p: any = {}, opts: any = {}) {
 
 function buildVillagePiece(subtype: string, p: any = {}, opts: any = {}) {
   switch (subtype) {
+    case 'palace': return buildTidePalace();
     case 'backdrop': return buildVillageBackdrop(p, opts); // 全屏洞窟背景（fixedFrame）
     case 'ground': return buildVillageGround(p, opts); // 横向地面条带（石板路/潮池）
     case 'hut': return buildVillageHut(opts?.variant || 'house', p, opts);

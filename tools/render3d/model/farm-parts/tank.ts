@@ -23,12 +23,13 @@
  * 其余组照常；poseAnim 按名查找，缺组即无操作，主 Agent 无需为 locked 特判这三组。
  *
  * palette 键（p 可覆盖）：wood 木架色、woodDark 深木色、water 水体主色（给出时由其明暗派生亮/深/面三层，
- * 覆盖 depth 分层）、frame 铁框色。缺省：wood 0x8a5a3c、woodDark 0x5d3f28、frame 0x33404d。
+ * 覆盖 depth 分层）、frame 铁框色。缺省：wood 0xb36c48、woodDark 0x773f37、frame 0x147887。
  * opts 键：depth 'shallow'|'mid'|'deep'（缺省 shallow，口径同 farm.ts POND_TINT 未知退浅海）、
  * locked=true 干缸（无水/无气泡/水草蔫暗垂叶/玻璃发灰/灯条熄灭）。
- * 水体分层参考 POND_TINT 渐变：每档用「亮层（近上色）+ 主层（tint 上色）+ 深层（tint 下色）」三段面板表达。
+ * 水体分层参考 POND_TINT 渐变：每档用「亮层（近上色）+ 主层（tint 上色）+ 深层（tint 下色）」连续渐变表达。
  */
 import * as THREE from 'three';
+import { farmBeam, horizon } from '../finish.ts';
 import { mat, mesh, blob, stone, fin, taperedTube } from '../base.ts';
 
 /** 叠字锚点（模型坐标）：名牌板中心与尺寸、玻璃净空矩形。
@@ -39,9 +40,9 @@ export const TANK_GLASS_ANCHOR = { x: -1.43, y: -0.035, w: 2.86, h: 1.23 };
 
 /** 水箱三档水色：bright 近水面亮层、main 主层（即 POND_TINT 上色）、deep 底部深层（即 POND_TINT 下色）、surface 水面亮色。 */
 const WATER_TINT: Record<string, any> = {
-  shallow: { bright: 0x45a5cc, main: 0x2c86a8, deep: 0x0e455c, surface: 0xa8d8e8 },
-  mid: { bright: 0x2c86a8, main: 0x1a6386, deep: 0x0a3145, surface: 0x8fc4dc },
-  deep: { bright: 0x1f6a8e, main: 0x123c56, deep: 0x05161f, surface: 0x6fa8c4 },
+  shallow: { bright: 0x53ebdc, main: 0x26b3c3, deep: 0x196897, surface: 0xa8d8e8 },
+  mid: { bright: 0x26b3c3, main: 0x197cb7, deep: 0x0a3145, surface: 0x8fc4dc },
+  deep: { bright: 0x407bc3, main: 0x37368a, deep: 0x272251, surface: 0x6fa8c4 },
 };
 
 /** 养鱼场水箱：木架支腿与搁板、玻璃缸体与分层水体、缸内沙石/水草/陶瓷躲避屋、过滤出水与气泡、顶灯与名牌板。 */
@@ -58,18 +59,18 @@ export function buildFarmTank(p: any = {}, opts: any = {}) {
     ? { bright: shade(p.water, 0.14), main: p.water, deep: shade(p.water, -0.16), surface: shade(p.water, 0.38) }
     : (WATER_TINT[String(opts.depth || 'shallow')] || WATER_TINT.shallow);
 
-  const woodM = mat(p.wood ?? 0x8a5a3c, 0.72);
-  const woodDarkM = mat(p.woodDark ?? 0x5d3f28, 0.78);
+  const woodM = mat(p.wood ?? 0xb36c48, 0.72);
+  const woodDarkM = mat(p.woodDark ?? 0x773f37, 0.78);
   const woodLightM = mat(0xd9b98a, 0.7); // 名牌板与顶梁嵌板的浅木（留白底色，固定浅色不受 wood 覆盖影响，保证后续 2D 叠字对比）
   const plateM = mat(0xe6cb9e, 0.65);
-  const frameM = mat(p.frame ?? 0x33404d, 0.45, { metalness: 0.55 });
-  const frameDarkM = mat(p.frame ?? 0x232c35, 0.5, { metalness: 0.55 });
+  const frameM = mat(p.frame ?? 0x147887, 0.45, { metalness: 0.55 });
+  const frameDarkM = mat(p.frame ?? 0x225167, 0.5, { metalness: 0.55 });
   const rivetM = mat(0x8a97a3, 0.35, { metalness: 0.7 });
   const pipeM = mat(0x9fb6c2, 0.4);
   const darkHoleM = mat(0x1a120c, 0.95);
 
   const box = (parent: THREE.Object3D, w: number, h: number, d: number, material: THREE.Material, x: number, y: number, z = 0, rz = 0) => {
-    const m = mesh(new THREE.BoxGeometry(w, h, d), material, x, y, z);
+    const m = farmBeam(w, h, d, material, x, y, z);
     if (rz) m.rotation.z = rz;
     parent.add(m);
     return m;
@@ -162,12 +163,16 @@ export function buildFarmTank(p: any = {}, opts: any = {}) {
   }
   // 缸内背板：贴后框内侧的一整块深色板，正常时垫在水体面板之后只露边，干缸时整面露出来当缸底/背色
   box(g, 2.90, 1.23, 0.05, mat(locked ? 0x5f6a62 : tint.deep, 0.9), 0, 0.035, -0.23);
-  // 分层水体：只做贴背板的三段薄面板（深/主/亮自下而上），不做实心水块——
-  // 实心水块的前面会把缸内造景全遮住，薄面板退到造景之后只当水色背景，这与全屏场景 backdropPlane 的做法一致
-  if (!locked) {
-    box(g, 2.86, 0.28, 0.08, mat(tint.deep, 0.45), 0, -0.44, -0.16);
-    box(g, 2.86, 0.50, 0.08, mat(tint.main, 0.4), 0, -0.05, -0.16);
-    box(g, 2.86, 0.22, 0.08, mat(tint.bright, 0.35), 0, 0.31, -0.16);
+  // 把连续水色留在造景后方。鱼和气泡分别由场景与模型驱动，水面高度和名牌锚点保持不变。
+  if(!locked)g.add(horizon(2.866,[[-.582,tint.deep],[-.15,tint.main],[.37,tint.bright],[.423,tint.surface]],-.119));
+  const brass=mat(0xffbe62,.39);
+  for (const side of [-1,1]){
+    for(const y of [-.611,.683]) {
+      box(g,.188,.192,.04,brass,side*1.48,y,.36);
+      cylZ(g,.032,.022,frameDarkM,side*1.48,y,.385);
+    }
+    box(g,.024,1.124,.031,brass,side*1.56,.037,.327);
+    box(g,.19,.062,.226,brass,side*1.4,-1.381,.237);
   }
   // 玻璃正片：极淡透明面只起反射存在感（opacity 0.10），不许挡住后面 2D 叠画的缸内鱼；
   // 斜高光条两宽一窄斜挂在上左与下右，干缸时整片发灰、反光压暗

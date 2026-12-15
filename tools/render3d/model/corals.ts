@@ -10,6 +10,7 @@
  * 海扇扇面、海葵触手与发光点需要动，命名只落在真正可动的物种上。
  */
 import * as THREE from 'three';
+import { tintHeight } from './finish.ts';
 import { mat, mesh, blob, stone, taperedTube, latheMesh } from './base.ts';
 
 type V3 = [number, number, number];
@@ -63,12 +64,18 @@ export function buildStaghornCoral(p: any = {}, opts: any = {}): THREE.Group {
     const node0 = addScaled(base, d0, len0);
     addTube(g, [base, addScaled(base, d0, len0 * 0.52), node0], 0.058 * st.sc, 0.046 * st.sc, bodyM);
     g.add(blob(0.062 * st.sc, 0.062 * st.sc, 0.058 * st.sc, bodyM, node0[0], node0[1], node0[2]));
+    const joint = addScaled(base,d0,len0*.54);
+    const elbow: V3 = [joint[0] + (st.x<0?-.14:.16),joint[1]+.04,st.z+.071];
+    const finger: V3 = [elbow[0]+.025,elbow[1]+.145+rnd()*.071,elbow[2]];
+    addTube(g,[joint,elbow,finger],.036,.021,bodyM,10,7);
+    g.add(blob(.032,.042,.032,tipM,...finger));
     for (const side of [-1, 1]) {
       const tilt1 = 0.55 + rnd() * 0.2;
-      const az1 = st.az + side * (0.45 + rnd() * 0.25);
+      const az1 = Math.PI * (side<0 ? 1 : 0) + st.az*.18 + (rnd()-.5)*.52;
       const d1 = dirVec(tilt1, az1);
       const len1 = 0.30 * st.sc * (0.9 + rnd() * 0.2);
       const mid1 = addScaled(node0, d1, len1 * 0.52);
+      mid1[0] += side*.039;
       const end1 = addScaled(node0, d1, len1);
       addTube(g, [node0, mid1, end1], 0.042 * st.sc, 0.026 * st.sc, bodyM, 12);
       // 侧芽自分叉中段探出，鹿角的密感来自这一级短叉而非主干数量
@@ -88,59 +95,38 @@ export function buildBrainCoral(p: any = {}, opts: any = {}): THREE.Group {
   const rnd = seededRnd(opts);
   const g = new THREE.Group();
   g.name = 'brain_coral';
-  const bodyM = mat(p.body ?? 0xc2a15c, 0.65);
-  const grooveM = mat(p.accent ?? 0x6e5636, 0.7);
-
-  // 扁半球：lathe 轮廓自底心出至肩部再收至顶心，只露上半成丘状
-  const prof: [number, number][] = [
-    [0.001, 0], [0.38, 0], [0.50, 0.04], [0.52, 0.12], [0.48, 0.26],
-    [0.40, 0.38], [0.28, 0.47], [0.14, 0.52], [0.001, 0.54],
-  ];
-  g.add(latheMesh(prof, bodyM, 48));
-  // 顶部表面高度反查（与轮廓同源），沟纹路径贴面半嵌，读作沟脊而非浮管
-  const topProf: [number, number][] = [[0, 0.54], [0.14, 0.52], [0.28, 0.47], [0.40, 0.38], [0.48, 0.26], [0.52, 0.12]];
-  const domeY = (r: number) => {
-    const rr = Math.min(0.52, Math.max(0, r));
-    for (let i = 1; i < topProf.length; i++) {
-      if (rr <= topProf[i][0]) {
-        const [r0, y0] = topProf[i - 1], [r1, y1] = topProf[i];
-        return y0 + (y1 - y0) * ((rr - r0) / Math.max(0.001, r1 - r0));
-      }
-    }
-    return 0.12;
-  };
-  const onDome = (x: number, z: number): V3 => [x, domeY(Math.hypot(x, z)) + 0.002, z];
-
+  const bodyM = mat(0xffffff,.56,{vertexColors:true});
+  const grooveM = mat(new THREE.Color(p.tip ?? 0xffbd9c).lerp(new THREE.Color(p.body ?? 0xff9268), .48), .62);
   const polyp = new THREE.Group();
   polyp.name = 'polyp';
   g.add(polyp);
 
-  // 四条近平行蜿蜒沟带横越丘顶（方向逐条微转、相位错开），每条再分短支脉
-  for (let k = 0; k < 4; k++) {
-    const A = 0.5 + k * 0.18;
-    const cosA = Math.cos(A), sinA = Math.sin(A);
-    const vOff = -0.27 + k * 0.18;
-    const uMax = Math.sqrt(Math.max(0.01, 0.52 * 0.52 - vOff * vOff)) * 0.9;
-    const pts: V3[] = [];
-    for (let i = 0; i <= 8; i++) {
-      const u = -uMax + (2 * uMax) * (i / 8);
-      const v = vOff + 0.055 * Math.sin(u * 9 + k * 1.7) + 0.02 * Math.sin(u * 17 + k);
-      pts.push(onDome(u * cosA - v * sinA, u * sinA + v * cosA));
-    }
-    polyp.add(taperedTube(pts as any,
-      (t: number) => 0.034 * (0.35 + 0.65 * Math.sin(Math.PI * Math.min(0.98, Math.max(0.02, t)))),
-      grooveM, 36, 10));
-    // 支脉自沟身向侧面短探三根，脑珊瑚的迷宫感靠支脉互咬而非单线条
-    for (const idx of [2, 4, 6]) {
-      const side = idx === 4 ? -1 : 1;
-      const len = 0.15 + rnd() * 0.05;
-      const perp: V3 = [-sinA, 0, cosA];
-      const along: V3 = [cosA, 0, sinA];
-      const p0 = pts[idx];
-      const p1 = onDome(p0[0] + perp[0] * side * len * 0.5 + along[0] * 0.03, p0[2] + perp[2] * side * len * 0.5 + along[2] * 0.03);
-      const p2 = onDome(p0[0] + perp[0] * side * len + along[0] * 0.06, p0[2] + perp[2] * side * len + along[2] * 0.06);
-      addTube(polyp, [p0, p1, p2], 0.022, 0.008, grooveM, 10, 8);
-    }
+  // 脑珊瑚沿经线绕到背面。用同一球面放置沟脊，让侧面与顶部在呼吸时一起起伏。
+  const dome = mesh(tintHeight(new THREE.SphereGeometry(1, 48, 24), p.accent ?? 0x983451,
+    p.body ?? 0xff9b79), bodyM, 0, .171, 0);
+  dome.scale.set(.513, .374, .483);
+  const pos = dome.geometry.getAttribute('position');
+  for (let i = 0; i < pos.count; i++) pos.setY(i, Math.max(-.455, pos.getY(i)));
+  dome.geometry.computeVertexNormals();
+  polyp.add(dome);
+
+  const phase = rnd() * 6;
+  const onDome = (a: number, b: number): V3 => {
+    const r = Math.cos(b);
+    return [.512 * r * Math.sin(a), .171 + .372 * Math.sin(b), .482 * r * Math.cos(a)];
+  };
+  const path: V3[] = [];
+  for (let j = 0; j <= 320; j++) {
+    const t = j / 320;
+    const a = t * 5.2 * Math.PI * 2;
+    const b = -.284 + t * 1.821 + (.103 * Math.sin(a * 7 + phase) + .048 * Math.sin(a * 11)) * (1-t*t);
+    path.push(onDome(a + .095 * Math.sin(a * 7.2), b));
+  }
+  polyp.add(taperedTube(path, t => .0275 * (.82 + .2 * Math.cos(t * 3)), grooveM, 416, 8));
+  for (let j = 0; j < 25; j++) {
+    const a = j * 2.384, b = -.138 + 1.431 * rnd();
+    const [x,y,z] = onDome(a, b);
+    polyp.add(blob(.024, .024, .024, grooveM, x, y, z));
   }
   return g;
 }
@@ -154,25 +140,40 @@ export function buildTableCoral(p: any = {}, opts: any = {}): THREE.Group {
   const tipM = mat(p.tip ?? 0xf7d9b0, 0.5);
   const accentM = mat(p.accent ?? 0xa35f3f, 0.65);
 
-  // 短粗主干承托盘心，干径近盘面三角受力位，整体重心压低
+  // 盘缘随半径起伏，幼盘从主干两侧错层生出。
   const trunkM = latheMesh([
     [0.001, 0], [0.21, 0], [0.185, 0.10], [0.155, 0.28], [0.17, 0.44], [0.21, 0.52], [0.001, 0.54],
   ], bodyM, 36);
   g.add(trunkM);
+  function ripple(geometry: THREE.BufferGeometry) {
+    const positions = geometry.getAttribute('position');
+    for(let i=0;i<positions.count;i++){
+      const x=positions.getX(i), z=positions.getZ(i), a=Math.atan2(z,x), r=Math.hypot(x,z);
+      const k = 1+.115*Math.sin(7*a)*r+.083*Math.cos(4*a)*r;
+      positions.setXYZ(i,x*k,positions.getY(i)+Math.cos(a*7)*.17*r*r,z*k);
+    }
+    geometry.computeVertexNormals();
+  }
 
   // 桌面盘：轮廓自盘底心沿下表面出至缘口再回折上表面，顶微凸、缘向下薄收
   const disc = latheMesh([
     [0.001, 0.52], [0.18, 0.53], [0.34, 0.55], [0.48, 0.57], [0.58, 0.60], [0.60, 0.63],
     [0.56, 0.67], [0.40, 0.70], [0.20, 0.71], [0.001, 0.72],
   ], bodyM, 56);
+  ripple(disc.geometry);
   g.add(disc);
 
-  // rim 环压扁贴住上表面边缘，是桌珊瑚从侧面也能认出的浅色描边
-  const rim = mesh(new THREE.TorusGeometry(0.515, 0.034, 12, 56), tipM, 0, 0.672, 0);
-  rim.rotation.x = Math.PI / 2;
-  rim.scale.set(1, 1, 0.55);
+  const rim = mesh(new THREE.TorusGeometry(.571,.021,6,56).rotateX(Math.PI/2),tipM,0,.658,0);
+  ripple(rim.geometry);
   g.add(rim);
-
+  for (const side of [-1,1]) {
+    const tier = new THREE.Group();
+    tier.add(disc.clone(),rim.clone());
+    tier.scale.setScalar(side < 0 ? .58 : .49);
+    tier.position.set(side*.32,side < 0 ? -.08 : .091,.12);
+    tier.rotation.z = side*.19;
+    g.add(tier);
+  }
   // 盘底放射肋：细管自干顶向缘口斜下，背面结构在侧下视角才显形
   for (let i = 0; i < 8; i++) {
     const a = (i / 8) * Math.PI * 2 + 0.2;
@@ -199,12 +200,12 @@ export function buildTableCoral(p: any = {}, opts: any = {}): THREE.Group {
     const a = (i / 12) * Math.PI * 2 + rnd() * 0.3;
     const r = 0.30 + rnd() * 0.18;
     const x = Math.cos(a) * r, z = Math.sin(a) * r;
-    g.add(blob(0.028, 0.016, 0.028, i % 3 === 0 ? tipM : accentM, x, topY(r) + 0.006, z));
+    g.add(blob(0.028, 0.016, 0.028, i % 3 === 0 ? tipM : accentM, x, topY(r) + .17*r*r*Math.cos(a*7), z));
   }
   return g;
 }
 
-/* ---------- 4. 海扇：窄基宽顶的挤出扇面 + 放射肋网纹，整扇 fan0 ---------- */
+/* ---------- 4. 海扇：透空的放射肋网，整扇 fan0 ---------- */
 export function buildFanCoral(p: any = {}, opts: any = {}): THREE.Group {
   const rnd = seededRnd(opts);
   const g = new THREE.Group();
@@ -219,54 +220,32 @@ export function buildFanCoral(p: any = {}, opts: any = {}): THREE.Group {
   g.add(stone(0.06, 0.035, 0.05, baseM, 0.16, 0.02, -0.07));
   g.add(blob(0.10, 0.09, 0.09, fanM, 0, 0.08, 0));
 
-  // 扇形轮廓：柄窄、两侧外扩、顶缘四段波浪；挤出 0.03 成薄片
-  const fanHalfW = (y: number) => 0.05 + 0.44 * Math.pow(Math.min(1, Math.max(0, y) / 0.88), 0.85);
-  const shape = new THREE.Shape();
-  shape.moveTo(-0.055, 0);
-  shape.quadraticCurveTo(-0.22, 0.35, -0.48, 0.62);
-  shape.quadraticCurveTo(-0.50, 0.72, -0.50, 0.80);
-  shape.quadraticCurveTo(-0.35, 0.88, -0.18, 0.84);
-  shape.quadraticCurveTo(-0.09, 0.93, 0, 0.89);
-  shape.quadraticCurveTo(0.09, 0.92, 0.18, 0.84);
-  shape.quadraticCurveTo(0.35, 0.88, 0.50, 0.80);
-  shape.quadraticCurveTo(0.28, 0.40, 0.055, 0);
-  shape.closePath();
-  const geo = new THREE.ExtrudeGeometry(shape, {
-    depth: 0.03, bevelEnabled: true, bevelSize: 0.006, bevelThickness: 0.005, bevelSegments: 1, curveSegments: 18,
-  });
-  geo.translate(0, 0, -0.015);
-
-  // fan0 支点在柄根（岩基顶），扇面与其肋网同组摆动，基座本身不晃
-  const fan0 = new THREE.Group();
-  fan0.name = 'fan0';
-  fan0.position.set(0, 0.09, 0);
-  g.add(fan0);
-  fan0.add(mesh(geo, fanM));
-
-  // 放射肋：正面五根、背面试错位四根两层交错，肋梢收在顶缘内侧
-  const ribLayer = (ss: number[], yTops: number[], z: number) => {
-    ss.forEach((s, i) => {
-      const yTop = yTops[i];
-      const ex = s * fanHalfW(yTop) * 0.95;
-      const start: V3 = [s * 0.02, 0.03, z];
-      const mid: V3 = [ex * 0.52, yTop * 0.52, z];
-      const end: V3 = [ex, yTop, z];
-      addTube(fan0, [start, mid, end], 0.015, 0.008, ribM, 14, 8);
-    });
-  };
-  ribLayer([-0.92, -0.46, 0, 0.46, 0.92], [0.70, 0.79, 0.83, 0.79, 0.70], 0.030);
-  ribLayer([-0.68, -0.24, 0.24, 0.68], [0.76, 0.82, 0.82, 0.76], -0.030);
-
-  // 同心弧：三道弧线按扇宽缩放横贯，随高度外扩，截断放射肋成网眼
-  for (const y0 of [0.28, 0.48, 0.68]) {
-    const pts: V3[] = [];
-    for (let i = 0; i <= 8; i++) {
-      const s = -1 + (i / 4);
-      pts.push([s * fanHalfW(y0) * 0.92, y0 - 0.045 * s * s + (rnd() - 0.5) * 0.004, 0.030]);
+  // 在相邻的放射枝间长出细枝，保留真正的透光孔。支点留在基座上。
+  const fan = new THREE.Group();
+  fan.name = 'fan0';
+  fan.position.y = .09;
+  g.add(fan);
+  const tip = mat(p.tip ?? 0xffd692);
+  const ribs: V3[][] = [];
+  for (let j=0;j<=10;j++) {
+    const theta = (j-5)*.215;
+    const length = .85 + rnd()*.13 - Math.abs(theta)*.17;
+    const points: V3[] = [];
+    for (let k=0;k<=6;k++) {
+      const t = k/6, a = theta*(1.26-.36*t) + .033*Math.sin(k*3+j);
+      points.push([Math.sin(a)*t*length,Math.cos(a)*length*t,.065*Math.sin(j*.9+t*4.7)*t]);
     }
-    fan0.add(taperedTube(pts as any,
-      (t: number) => 0.013 * (0.4 + 0.6 * Math.sin(Math.PI * Math.min(0.98, Math.max(0.02, t)))),
-      ribM, 28, 8));
+    const end=points[6];
+    addTube(fan,points,.031,.011,fanM,14,7);
+    fan.add(blob(.019,.027,.019,tip,...end));
+    if (j) {
+      for (let k=2;k<=6;k++) {
+        const a = ribs[j-1][k], b = points[k], c:V3=[(a[0]+b[0])/2,(a[1]+b[1])/2+.043*(k%2?-1:1),(a[2]+b[2])/2];
+        addTube(fan,[a,c,b],.010,.008,k%3?fanM:ribM,6,5);
+        if (k>=4) addTube(fan,[points[k-1],c,[c[0],c[1]+.071,c[2]]],.011,.006,fanM,6,5);
+      }
+    }
+    ribs.push(points);
   }
   return g;
 }
@@ -276,7 +255,7 @@ export function buildTubeSponge(p: any = {}, opts: any = {}): THREE.Group {
   const rnd = seededRnd(opts);
   const g = new THREE.Group();
   g.name = 'tube_sponge';
-  const bodyM = mat(p.body ?? 0xe0a83c, 0.7, { side: THREE.DoubleSide });
+  const bodyM = mat(0xffffff, .63, { side: THREE.DoubleSide,vertexColors:true });
   const innerM = mat(p.inner ?? 0x5a3a1a, 0.85);
   const rimM = mat(p.tip ?? 0xf7d9b0, 0.55);
   const baseM = mat(p.accent ?? 0xb97f2a, 0.85);
@@ -303,8 +282,15 @@ export function buildTubeSponge(p: any = {}, opts: any = {}): THREE.Group {
   for (const t of tubes) {
     const tg = new THREE.Group();
     tg.position.set(t.x, 0.03, t.z);
-    tg.rotation.set((rnd() - 0.5) * 0.08, 0, t.rz + (rnd() - 0.5) * 0.04);
-    tg.add(latheMesh(tubeProf(t.h, t.r), bodyM, 36));
+    tg.rotation.set(.26+rnd()*.21, 0, t.rz*1.7 + (rnd() - .5)*.11);
+    const tube = latheMesh(tubeProf(t.h,t.r),bodyM,24);
+    tintHeight(tube.geometry,p.accent ?? 0xd8653d,p.body ?? 0xffb73b);
+    tg.add(tube);
+    for (let i=0;i<8;i++){
+      const x = Math.sin(i*2.32)*t.r*.72, y = t.h*(.19+i*.087);
+      const z = Math.sqrt((t.r*(1-y*.14))**2-x*x);
+      tg.add(blob(.016,.018,.014,rimM,x,y,z));
+    }
     // 管口内盘：沉在内腔中段的深色圆面，俯看时给出管深而不是见底反光
     tg.add(mesh(new THREE.CylinderGeometry(t.r * 0.55, t.r * 0.55, 0.015, 20), innerM, 0, t.h * 0.38, 0));
     const rim = mesh(new THREE.TorusGeometry(t.r * 0.82, 0.02, 10, 32), rimM, 0, t.h * 0.99, 0);
@@ -320,7 +306,8 @@ export function buildGlowCoral(p: any = {}, opts: any = {}): THREE.Group {
   const rnd = seededRnd(opts);
   const g = new THREE.Group();
   g.name = 'glow_coral';
-  const bodyM = mat(p.body ?? 0x46357e, 0.55);
+  const bodyM = mat(0xffffff, .55, {vertexColors:true});
+  const joints = mat(p.body ?? 0x46357e,.53);
   const baseM = mat(p.accent ?? 0x2c2058, 0.85);
   const glowC = p.tip ?? 0x7ef0e0;
   const glowM = mat(glowC, 0.3, { emissive: glowC, emissiveIntensity: 1.6 });
@@ -348,8 +335,9 @@ export function buildGlowCoral(p: any = {}, opts: any = {}): THREE.Group {
     const len0 = 0.34 * st.sc * (0.9 + rnd() * 0.2);
     const d0 = dirVec(0.34 + rnd() * 0.15, st.az + (rnd() - 0.5) * 0.3);
     const node0 = addScaled(base, d0, len0);
-    addTube(g, [base, addScaled(base, d0, len0 * 0.52), node0], 0.052 * st.sc, 0.042 * st.sc, bodyM, 12);
-    g.add(blob(0.052 * st.sc, 0.052 * st.sc, 0.05 * st.sc, bodyM, node0[0], node0[1], node0[2]));
+    const arm = addTube(g,[base,addScaled(base,d0,len0*.52),node0],.052*st.sc,.042*st.sc,bodyM,12);
+    tintHeight(arm.geometry,p.accent ?? 0x322068,p.body ?? 0x6351bc);
+    g.add(blob(0.052 * st.sc, 0.052 * st.sc, 0.05 * st.sc, joints, node0[0], node0[1], node0[2]));
     for (const side of [-1, 1]) {
       const tilt1 = 0.62 + rnd() * 0.25;
       const az1 = st.az + side * (0.55 + rnd() * 0.25);
@@ -357,7 +345,9 @@ export function buildGlowCoral(p: any = {}, opts: any = {}): THREE.Group {
       const len1 = 0.26 * st.sc * (0.9 + rnd() * 0.2);
       const mid1 = addScaled(node0, d1, len1 * 0.5);
       const end1 = addScaled(node0, d1, len1);
-      addTube(g, [node0, mid1, end1], 0.036 * st.sc, 0.022 * st.sc, bodyM, 10);
+      mid1[0] += side*.031;
+      const shoot = addTube(g,[node0,mid1,end1],.036*st.sc,.022*st.sc,bodyM,10);
+      tintHeight(shoot.geometry,p.body ?? 0x6351bc,glowC);
       glow0.add(blob(0.045, 0.048, 0.045, glowM, end1[0], end1[1], end1[2]));
       glow0.add(blob(0.028, 0.03, 0.028, glowM, mid1[0], mid1[1], mid1[2]));
     }
@@ -370,7 +360,8 @@ export function buildAnemone(p: any = {}, opts: any = {}): THREE.Group {
   const rnd = seededRnd(opts);
   const g = new THREE.Group();
   g.name = 'anemone';
-  const bodyM = mat(p.body ?? 0xd96a8a, 0.6);
+  const bodyM = mat(p.body ?? 0xd96a8a, .58);
+  const tendril = mat(0xffffff,.51,{vertexColors:true});
   const accentM = mat(p.accent ?? 0xb84a6e, 0.6);
   const tipM = mat(p.tip ?? 0xf7d9b0, 0.5);
   const innerM = mat(p.inner ?? 0x7a2e4a, 0.7);
@@ -398,11 +389,12 @@ export function buildAnemone(p: any = {}, opts: any = {}): THREE.Group {
     const tip: V3 = droop
       ? [start[0] + radial[0] * len * 0.88, 0.015 + len * 0.40, start[2] + radial[2] * len * 0.88]
       : [start[0] + radial[0] * len * 0.28, 0.015 + len * 0.85, start[2] + radial[2] * len * 0.28];
-    addTube(crown, [start, mid, tip], 0.04, 0.022, accentM, 12, 8);
+    const section = addTube(crown,[start,mid,tip],.042,.022,tendril,12,8);
+    tintHeight(section.geometry,p.accent ?? 0xa83467,p.tip ?? 0xffc1b2);
     crown.add(blob(0.042, 0.046, 0.042, tipM, tip[0], tip[1], tip[2]));
   };
   for (let i = 0; i < 8; i++) {
-    tentacle((i / 8) * Math.PI * 2 + rnd() * 0.2, 0.24, 0.34 + rnd() * 0.08, true);
+    tentacle((i / 8) * Math.PI * 2 + rnd() * 0.2, 0.24, 0.31 + rnd() * 0.21, true);
   }
   for (let i = 0; i < 5; i++) {
     tentacle((i / 5) * Math.PI * 2 + 0.4 + rnd() * 0.2, 0.10, 0.30 + rnd() * 0.06, false);
