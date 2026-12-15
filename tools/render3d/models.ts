@@ -9,14 +9,14 @@
 export { HEAD_LEFT } from './model/base.ts';
 export { buildFish, buildShark } from './model/fish.ts';
 export { buildCeph, buildCrustacean, buildJelly, buildSeahorse, buildAnomalocaris } from './model/ceph.ts';
-export { buildDiver, buildPerson, buildWalk, buildCasualWalk } from './model/chars.ts';
+export { buildDiver, buildPerson, buildWalk, buildCasualWalk, buildBack } from './model/chars.ts';
 export { buildBoat, buildScene, buildCrop } from './model/scene.ts';
-export { buildRestaurant, buildRestSea, buildRestSeaGlint, buildRestSunMoon, buildRestStars, buildRestSky, buildRestClouds, buildRestWindowFrame, buildRestWall, buildRestBeam, buildRestFloor, buildRestSkirting, buildRestCounter, buildRestStool, buildRestTableware, buildRestPrepStation, buildRestShelf, buildRestLantern, buildRestMenuBoard, buildRestFishPicture, buildRestFishTank, buildRestPlant, buildRestFan, buildRestTeaSet } from './model/restaurant.ts'; // 餐厅独立组件（每件家具/墙面/外景单模，键 scene:rest_*）
+export { buildRestaurant, buildRestSea, buildRestSeaGlint, buildRestSunMoon, buildRestStars, buildRestSky, buildRestClouds, buildRestBeach, buildRestBeam, buildRestFloor, buildRestCounter, buildRestStool, buildRestTableware, buildRestPrepStation, buildRestShelf, buildRestLantern, buildRestMenuBoard, buildRestFishPicture, buildRestFishTank, buildRestPlant, buildRestFan, buildRestTeaSet } from './model/restaurant.ts'; // 餐厅独立组件（每件家具/结构件/外景单模，键 scene:rest_*）
 export { buildSushi, buildIcon } from './model/props.ts';
 export { buildReefPart } from './model/reef-parts.ts'; // 潜水独立组件分发（珊瑚/岩石/藻类/地标四类单模，键 scene:reef_*）
 export { buildSlopePart } from './model/slope-parts.ts'; // 潜水斜坡地形元素分发（远景脊/中景坡面/近景沙面/岩面四件带状模型，键 scene:reef_slope_*）
 export { buildFarmPart, FARM_ANCHORS } from './model/farm-parts.ts'; // 养鱼场独立组件分发（水箱三深度/土床/背景/木牌/泵站/杂物/灯柱单模，键 scene:farm_*）；FARM_ANCHORS 是牌面锚点唯一来源
 export { buildVillagePart } from './model/village-parts.ts'; // 鲛人村独立组件分发（建筑/灯笼/背景/地面/道具单模，键 scene:village_* 与 scene:bg_village）
-export { buildHubPart, HUB_SIGN_ANCHOR } from './model/hub-parts.ts'; // 据点独立组件分发（功能建筑/入口大牌/渡口牌单模，键 scene:hub_*）；HUB_SIGN_ANCHOR 是横牌文字锚点唯一来源
+export { buildHubPart, hubSignAnchor } from './model/hub-parts.ts'; // 据点独立组件分发（功能建筑/入口大牌/渡口牌单模，键 scene:hub_*）；hubSignAnchor 是横牌文字锚点唯一来源
 export { poseAnim, resetPose, animatedNodes } from './model/scene.ts'; // 姿态驱动随场景模块一同拆出，渲染页只经聚合入口取用。
 export { loopSpecFor, animSpecsFor, ANIM_FPS, CHAR_FPS, CHAR_KINDS, LOOP_TARGET_SECONDS, LOOP_ICON_TARGET_SECONDS, FARM_CLOUD_TILE_W, FARM_CLOUD_SPEED, REST_CLOUD_TILE_W, REST_CLOUD_SPEED } from './model/base.ts'; // 循环周期契约单一来源（见 base.ts），渲染管线与 loop_check 共用；animSpecsFor 给同模型多动画展开（见 base.ts）。

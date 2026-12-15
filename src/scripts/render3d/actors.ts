@@ -17,6 +17,7 @@
  * 组合根应只创建一个 Actors 实例并全程复用。
  */
 import type { ActorsApi, DrawOpts, ModelFramePort } from '../support/ports';
+import { buildLegacyKeys, portraitModelFor, resolveCharacterPose } from './character-config';
 
 /** geom() 产出的精灵几何：ax/ay 是锚点在画布中的落点，dx/dy 是精灵左上角相对锚点在局部坐标中的偏移。 */
 interface Geom {
@@ -69,28 +70,9 @@ export function createActors(deps: {
    * 日常 daily / 帮厨 chef）只有一个状态模型文件，walk 与 stand 是该模型上的两段
    * 动画（见 model3d.animSpecsFor），在注册表里指向同一个键、用 DrawOpts.anim 区分；
    * 正面立绘（*_front）是没有侧面行走几何的朝向状态，头像与正面立绘走它。 */
-  const KEYS: Record<string, Record<string, string>> = {
-    dave: {
-      swim: 'chars:dave_diving',
-      walk: 'chars:dave_daily',
-      stand: 'chars:dave_daily',
-      walkSea: 'chars:dave_gear',
-      standSea: 'chars:dave_gear',
-      chef: 'chars:dave_chef_front',
-      chefWalk: 'chars:dave_chef',
-      portrait: 'chars:dave_daily_front',
-    },
-    ella: { portrait: 'chars:ella_daily', stand: 'chars:ella_daily' },
-    collector: { portrait: 'chars:collector_daily', stand: 'chars:collector_daily' },
-    kobura: { portrait: 'chars:kobura_daily', stand: 'chars:kobura_daily' },
-    smith: { portrait: 'chars:smith_daily', stand: 'chars:smith_daily' },
-    elder: { portrait: 'chars:elder_daily', stand: 'chars:elder_daily' },
-    customer_a: { portrait: 'chars:customer_a_daily', stand: 'chars:customer_a_daily' },
-    customer_b: { portrait: 'chars:customer_b_daily', stand: 'chars:customer_b_daily' },
-    customer_c: { portrait: 'chars:customer_c_daily', stand: 'chars:customer_c_daily' },
-    bancho: { portrait: 'chars:bancho_daily', stand: 'chars:bancho_daily' },
-    duff: { portrait: 'chars:duff_daily', stand: 'chars:duff_daily' },
-  };
+  /* 唯一真源是 character-config.ts：人物×状态×姿态一律查表得 (model, anim)，
+   * 本文件只消费解析结果，不再自维护模型键。KEYS 仅作 compat 派生视图。 */
+  const KEYS: Record<string, Record<string, string>> = buildLegacyKeys();
 
   /* ---------- 模型帧：只做通道选择，不缓存（Model3D 内部已有帧缓存） ----------
    * 顺序与旧版 frame() 一致：先 deps.model.modelFrame（旧 Game 通道），抛错或
@@ -151,6 +133,8 @@ export function createActors(deps: {
    * center/topleft 则取精灵底边中心，省得调用方为影子另算一份坐标。 */
   function drawShadow(ctx: CanvasRenderingContext2D, g: Geom, o: DrawOpts) {
     let gx = g.ax, gy = g.ay;
+    // 模型取景预留了边距，脚跟实际落在帧底部往上约 6% 的位置。
+    if (o.anchor === 'feet') gy -= Math.round(g.h * .06);
     if (o.anchor === 'center') gy = g.ay + g.h / 2;
     else if (o.anchor === 'topleft') { gx = g.ax + g.w / 2; gy = g.ay + g.h; }
     const rx = Math.max(4, g.w * 0.35);
@@ -339,34 +323,20 @@ export function createActors(deps: {
    * 落占位；未知人物不存在于注册表，直接以人物 id 为标签画占位，让新加的
    * 人物在接进注册表之前也能在画面上被定位（而不是调用方拿到静默空白）。 */
   function renderCharPose(ctx: CanvasRenderingContext2D, charId: string, pose: string | null, o: DrawOpts): boolean {
-    const entry = KEYS[charId];
-    if (!entry) {
+    /* 状态选模型、姿态只在本模型上选动画段：唯一入口是 character-config 的解析表，
+     * 只认可表中绑定的段，最后才由取帧层回落首段；
+     * 绝不按姿态名子串猜段，也不回落到别的模型。显式 state（o.state）用于戴夫多
+     * 状态场景（如潜水 vs 村庄行走）把状态选定，缺省按姿态跨状态首命中。 */
+    const state = typeof o.state === 'string' && o.state ? o.state : undefined;
+    const resolved = resolveCharacterPose(charId, pose, state);
+    if (!resolved) {
       const g = geom(o);
       const c = spriteCenter(g, o);
       drawPlaceholder(ctx, c.x, c.y, g.w, g.h, String(charId ?? ''), 'miss');
       return false;
     }
-    /* 状态选模型（查注册表键）、姿态只在本模型上选动画段：姿态名里的 walk/stand
-     * 词直接映射到该状态模型声明的同名动画（见 render 清单 anims 与 animSpecsFor），
-     * 没声明该段的模型在取帧层自动回落首段，所以新加姿态不会串到别的模型。 */
-    const animOf = (pname: string | null): string | undefined => {
-      if (typeof o.anim === 'string' && o.anim) return o.anim;
-      if (!pname) return undefined;
-      if (/stand/i.test(pname)) return 'stand';
-      if (/walk/i.test(pname)) return 'walk';
-      return undefined;
-    };
-    let key: string | null = null;
-    if (pose != null && entry[pose]) key = entry[pose];
-    if (!key && entry.stand) key = entry.stand;
-    if (!key && entry.portrait) key = entry.portrait;
-    if (!key) {
-      const g2 = geom(o);
-      const c2 = spriteCenter(g2, o);
-      drawPlaceholder(ctx, c2.x, c2.y, g2.w, g2.h, charId, 'miss');
-      return false;
-    }
-    return draw(ctx, key, { ...o, anim: animOf(pose) });
+    const anim = resolved.anim;
+    return draw(ctx, resolved.key, { ...o, anim });
   }
 
   /* ---------- 姿态切换交叉淡化 + stand 相位错开 ----------
@@ -385,13 +355,18 @@ export function createActors(deps: {
   function drawCharacter(ctx: CanvasRenderingContext2D, charId: string, pose: string | null, o?: DrawOpts): boolean {
     if (!ctx) return false;
     o = o || {};
-    const anim: string | undefined = (typeof o.anim === 'string' && o.anim) ? o.anim
-      : (/stand/i.test(pose || '') ? 'stand' : (/walk/i.test(pose || '') ? 'walk' : undefined));
+    /* 动画段不在这里猜：先查唯一配置表得该状态模型上的段，姿态决定段名；
+     * 表查不到（未知人物）才留 undefined 让占位路径处理。过渡签名的相位错开
+     * 只依赖解析出的段名，与具体模型键无关。 */
+    const state = typeof o.state === 'string' && o.state ? o.state : undefined;
+    const resolvedForAnim = resolveCharacterPose(charId, pose, state);
+    const anim = resolvedForAnim?.anim;
     const flip = !!o.flip;
     let tSecEff = typeof o.tSec === 'number' ? o.tSec : undefined;
     if (anim === 'stand' && tSecEff != null) tSecEff = tSecEff + standPhaseOffset(charId);
     const effOpts: DrawOpts = { ...o, tSec: tSecEff, anim };
-    const tkey = (typeof o.transKey === 'string' && o.transKey) ? o.transKey : charId;
+    // 两个状态可以同名站立，但模型、骨架和动画时间互不相通。
+    const tkey = [charId, resolvedForAnim?.state, o.transKey].join('|');
     const now = typeof performance !== 'undefined' && typeof performance.now === 'function' ? performance.now() : NaN;
     const sig = `${pose || ''}|${anim || ''}|${flip ? 1 : 0}`;
     let st = transStates.get(tkey);
@@ -447,6 +422,15 @@ export function createActors(deps: {
     return result;
   }
 
+  /** 按人物+姿态取帧（场景需要原样 canvas 做拉伸/旋转等本地变换时用）：
+   *  这是 frame(key) 在角色语境下的唯一替代——调用方只给人物与姿态，模型键与
+   *  动画段全部查 character-config，查不到返回 null 走占位，绝不直写 chars: 键。 */
+  function characterFrame(charId: string, pose: string | null, w: number, h: number, tSec?: number, state?: string): HTMLCanvasElement | null {
+    const resolved = resolveCharacterPose(charId, pose, state);
+    if (!resolved) return null;
+    return frame(resolved.key, w, h, tSec, resolved.anim);
+  }
+
   function drawIcon(ctx: CanvasRenderingContext2D, key: string, x: number, y: number, size: number, tSec?: number, flip?: boolean): boolean {
     const s = Number(size) > 0 ? Number(size) : 64;
     return draw(ctx, key, { x, y, w: s, h: s, tSec, flip, anchor: 'topleft' });
@@ -456,20 +440,24 @@ export function createActors(deps: {
    * 规则顺序即优先级：先匹配具体人名，再匹配称谓——「戴夫船长」应给戴夫而
    * 不是可布拉，所以 dave|戴夫 必须压在 老板|船长 组之前。匹配不到返回 null，
    * 由调用方按「数据图标 / 字母圆」原有兜底处理，绝不臆造一张猜测头像。 */
+  /* 规则只认人物 id，模型键最后统一查 character-config 的头像状态；
+   * 「老板/船长」类称谓指向可布拉，但戴夫组必须压在前面（戴夫船长是戴夫）。 */
   const PORTRAIT_RULES: Array<[RegExp, string]> = [
-    [/戴夫|dave/i, 'chars:dave_daily_front'],
-    [/艾拉|ella/i, 'chars:ella_daily'],
-    [/催债/, 'chars:collector_daily'],
-    [/班乔|bancho/i, 'chars:bancho_daily'],
-    [/达飞|duff/i, 'chars:duff_daily'],
-    [/可布拉|柯布拉|kobura|cobra|老板|船长|店长|boss/i, 'chars:kobura_daily'],
-    [/铁匠|smith/, 'chars:smith_daily'],
-    [/村长|长老|elder/, 'chars:elder_daily'],
+    [/戴夫|dave/i, 'dave'],
+    [/艾拉|ella/i, 'ella'],
+    [/催债/, 'collector'],
+    [/班乔|bancho/i, 'bancho'],
+    [/达飞|duff/i, 'duff'],
+    [/可布拉|柯布拉|kobura|cobra|老板|船长|店长|boss/i, 'kobura'],
+    [/铁匠|smith/, 'smith'],
+    [/村长|长老|elder/, 'elder'],
   ];
   function portraitKeyForName(name: string | null | undefined): string | null {
     if (typeof name !== 'string' || !name) return null;
+    /* 本人 id 直接命中配置表时不必走正则（UI 层已改传人物 id，旧中文名路径保留兼容）。 */
+    if (portraitModelFor(name)) return portraitModelFor(name);
     for (let i = 0; i < PORTRAIT_RULES.length; i++) {
-      if (PORTRAIT_RULES[i][0].test(name)) return PORTRAIT_RULES[i][1];
+      if (PORTRAIT_RULES[i][0].test(name)) return portraitModelFor(PORTRAIT_RULES[i][1]);
     }
     return null;
   }
@@ -521,6 +509,7 @@ export function createActors(deps: {
   const api: ActorsApi = {
     KEYS,
     frame,
+    characterFrame,
     draw,
     drawCharacter,
     drawIcon,

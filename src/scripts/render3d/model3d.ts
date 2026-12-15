@@ -1,5 +1,5 @@
 /**
- * 运行时三维模型直渲染 — 由旧 src/js/model3d.js 迁入，算法逐行对齐。
+ * 运行时三维模型直渲染 — 与构建阶段共用取景计算。
  *
  * 全部美术不再导出序列帧 PNG：游戏里需要图片时由这里把程序化模型
  * （tools/render3d/model/*.ts 构建器）放进离屏 Three 场景，按 poseAnim
@@ -18,44 +18,16 @@
  * 兼容面（组合根在求值时同步挂出）。
  */
 import * as THREE from 'three';
+import { lightStudio, COLOR_STEPS, fitExtent, frameModel } from '../../../tools/render3d/studio';
 import type { Object3D } from 'three';
+import { prepareMeshShading } from '../../../tools/render3d/mesh-shading';
+import { PixelReadback } from './pixel-readback';
+import { CanvasCache } from './canvas-cache';
 import * as B from './model-registry';
 
-/** 单个资源规格（model-specs.json 条目形状；字段按旧 buildBySpec 实际读取面收敛）。 */
-export interface ModelSpec {
-  kind?: string;
-  subtype?: string;
-  subtitle?: string;
-  palette?: Record<string, unknown>;
-  opts?: Record<string, unknown>;
-  fixedFrame?: boolean;
-  quantize?: number;
-  preview?: { width: number; height: number };
-  /** 牌面等叠字锚点（模型坐标 {x,y,w?,h?}）：由建模文件导出、经清单写进规格，
-   *  运行时经 anchorPx 换算成画布像素，场景层不得再手写分数坐标。 */
-  anchors?: Record<string, { x?: number; y?: number; w?: number; h?: number }>;
-  /** 展示俯视角（度）：让该图标模型以略俯视的相机取景出帧（相机抬高看向
-   *  桌面），卷/盘等「切面朝观众」的餐品才认得出来。只对 sushi kind 生效，
-   *  其他模型不写即正向；它和场景层 2D 挤压是同一件事的两个层次——3D
-   *  几何必须在模型层倾斜，2D 挤压只能压扁已渲染的侧面像素，救不回来。 */
-  viewElevDeg?: number;
-  /** 同一模型声明的多段动画名（['walk','stand']）：动画绑定在该具体模型上，
-   *  每段只在本模型的节点上生效，绝不跨状态模型复用。无声明单段时 frameAtSec 回落首段。 */
-  anims?: string[];
-  [field: string]: unknown;
-}
+import { buildModel, measureModel, type Framing, type LoopSpec, type ModelSpec, type ModelSpecs } from './model-source';
+export type { LoopSpec, ModelSpec, ModelSpecs } from './model-source';
 
-export type ModelSpecs = Record<string, ModelSpec>;
-
-export interface LoopSpec {
-  fps?: number;
-  frames?: number;
-  style?: string;
-  subtype?: string;
-  name?: string;
-}
-
-/** 锚点换算结果（画布像素）：中心点 (cx, cy) 与可选宽高（锚点给出 w/h 时才有）。 */
 export interface AnchorPx {
   cx: number;
   cy: number;
@@ -67,114 +39,21 @@ export interface Model3DApi {
   ready: boolean;
   has(key: string): boolean;
   keys(): string[];
+  beginFrame(): void;
+  finishFrame(playing?: boolean): void;
+  releaseScene(): void;
   frame(key: string, w: number, h: number, phase?: number, anim?: string, tSec?: number): HTMLCanvasElement | null;
   frameAtSec(key: string, tSec: number, w: number, h: number, anim?: string): HTMLCanvasElement | null;
   /** 把规格里以模型坐标写出的锚点换算成 w×h 画布上的像素坐标（与取帧完全同一套取景）。
    *  固定取景模型与未声明锚点的模型返回 null，调用方回落手绘牌面即可。 */
   anchorPx(key: string, anchorName: string, w: number, h: number): AnchorPx | null;
   warm(key: string, w?: number, h?: number): HTMLCanvasElement | null;
-  stats(): { roots: number; cache: number; ready: boolean };
-}
-
-/** 构建器签名兼容层：模型源是 JS，参数形状由各构建器自理，这里只做透传收敛。 */
-type BuilderFn = (palette: Record<string, unknown>, opts?: Record<string, unknown>) => Object3D | null;
-
-/** 灯光与量化共用常量（#108/#322）：运行时 model3d 与离线 render-page 必须读同一份数值，
- *  改光照/档数只改这里（离线侧 render-page.ts 引用同一常量名与同值，见其文件头注）。
- *  QUANTIZE_DEFAULTS 是规格未写 quantize 时的回落档，与 render.ts 的 QUANTIZE 同值同义：
- *  鱼/角色/图标 8 档、场景 12 档；boat/sushi/crop 归入图标档，restpart 归入场景档。 */
-export const RENDER_LIGHT_PRESET = {
-  exposure: 1.05,
-  hemiSky: 0xdff2ff,
-  hemiGround: 0x1a2c3d,
-  hemiIntensity: 1.25,
-  keyColor: 0xffffff,
-  keyIntensity: 2.1,
-  keyPos: [3.5, 5, 4] as const,
-  rimColor: 0x7fd4ff,
-  rimIntensity: 1.0,
-  rimPos: [-5, 2, -4] as const,
-  fillColor: 0xffe0b8,
-  fillIntensity: 0.55,
-  fillPos: [-2, -1, 5] as const,
-} as const;
-export const QUANTIZE_DEFAULTS: Record<string, number> = {
-  fish: 8, shark: 8, cephalopod: 8, crustacean: 8, jelly: 8, seahorse: 8, anomalocaris: 8,
-  diver: 8, person: 8, walk: 8, casual: 8,
-  icon: 8, sushi: 8, crop: 8, boat: 8,
-  scene: 12, restpart: 12, reefpart: 12, farm: 12, villagepart: 12, hubpart: 12,
-};
-
-/** 餐厅独立组件分发（#4）：与离线 render-page.ts 的 buildRestPart 同名单、同 subtype 口径，
- *  使 25 件 restpart 规格在运行时可单独取帧，不再落 default 返回 null。
- *  日/夜形制由各件 opts.mode 决定（灯笼 day/night 两版规格分开，sun/moon 共用一构建器）。 */
-function buildRestPart(subtype: string, p: Record<string, unknown>, opts: Record<string, unknown>): Object3D | null {
-  const call = (fn: unknown) => (fn as BuilderFn)(p, opts) as Object3D | null;
-  switch (subtype) {
-    case 'sea': return call(B.buildRestSea);
-    case 'seaglint': return call(B.buildRestSeaGlint);
-    case 'sun': case 'moon': return call(B.buildRestSunMoon);
-    case 'stars': return call(B.buildRestStars);
-    case 'sky': return call(B.buildRestSky);
-    case 'clouds': return call(B.buildRestClouds);
-    case 'windowframe': return call(B.buildRestWindowFrame);
-    case 'wall': return call(B.buildRestWall);
-    case 'beam': return call(B.buildRestBeam);
-    case 'floor': return call(B.buildRestFloor);
-    case 'skirting': return call(B.buildRestSkirting);
-    case 'counter': return call(B.buildRestCounter);
-    case 'stool': return call(B.buildRestStool);
-    case 'tableware': return call(B.buildRestTableware);
-    case 'prepstation': return call(B.buildRestPrepStation);
-    case 'shelf': return call(B.buildRestShelf);
-    case 'lantern': return call(B.buildRestLantern);
-    case 'menuboard': return call(B.buildRestMenuBoard);
-    case 'fishpicture': return call(B.buildRestFishPicture);
-    case 'fishtank': return call(B.buildRestFishTank);
-    case 'plant': return call(B.buildRestPlant);
-    case 'fan': return call(B.buildRestFan);
-    case 'teaset': return call(B.buildRestTeaSet);
-    default: return null;
-  }
-}
-
-function buildBySpec(specs: ModelSpecs, key: string): Object3D | null {
-  const spec = specs[key];
-  if (!spec) return null;
-  const p = spec.palette || {};
-  const opts = spec.opts;
-  const call = (fn: BuilderFn) => fn(p, opts) as Object3D | null;
-  switch (spec.kind) {
-    case 'fish': return call(B.buildFish as BuilderFn);
-    case 'shark': return call(B.buildShark as BuilderFn);
-    case 'cephalopod': return call(B.buildCeph as BuilderFn);
-    case 'crustacean': return call(B.buildCrustacean as BuilderFn);
-    case 'jelly': return call(B.buildJelly as BuilderFn);
-    case 'seahorse': return call(B.buildSeahorse as BuilderFn);
-    case 'anomalocaris': return call(B.buildAnomalocaris as BuilderFn); // 巨奇虾：分节体与侧鳍在 ceph.ts，尾组接 swim_loop 摆动
-    case 'diver': return call(B.buildDiver as BuilderFn);
-    case 'person': return call(B.buildPerson as BuilderFn);
-    case 'walk': return call(B.buildWalk as BuilderFn);
-    case 'casual': return call(B.buildCasualWalk as BuilderFn);
-    case 'boat': return (B.buildBoat as (p: Record<string, unknown>) => Object3D)(p);
-    case 'scene': return (B.buildScene as (mode: string, p: Record<string, unknown>, o?: Record<string, unknown>) => Object3D)(
-      spec.subtitle || (opts && typeof opts.mode === 'string' ? opts.mode : 'shallow'),
-      p,
-      opts,
-    );
-    case 'sushi': return (B.buildSushi as (t: string, p: Record<string, unknown>) => Object3D)(spec.subtype || 'nigiri', p);
-    case 'icon': return (B.buildIcon as (t: string, p: Record<string, unknown>) => Object3D)(spec.subtype || 'tank', p);
-    case 'crop': return (B.buildCrop as (t: string, p: Record<string, unknown>) => Object3D)(spec.subtype || 'kelp', p);
-    case 'restpart': return buildRestPart(spec.subtype || 'counter', p, opts || {});
-    case 'reefpart': return (B.buildReefPart as (t: string, p: Record<string, unknown>, o?: Record<string, unknown>) => Object3D)(spec.subtype || 'staghorn', p, opts);
-    case 'farm': return (B.buildFarmPart as (t: string, p: Record<string, unknown>, o?: Record<string, unknown>) => Object3D)(spec.subtype || 'tank', p, opts); // 养鱼场独立组件（水箱/土床/背景/木牌/泵站/杂物/灯柱，见 farm-parts.ts）
-    case 'villagepart': return (B.buildVillagePart as (t: string, p: Record<string, unknown>, o?: Record<string, unknown>) => Object3D)(spec.subtype || 'hut', p, opts); // 鲛人村独立组件（建筑/灯笼/背景/地面/道具，见 village-parts.ts）
-    case 'hubpart': return (B.buildHubPart as (t: string, p: Record<string, unknown>, o?: Record<string, unknown>) => Object3D)(spec.subtype || 'building', p, opts); // 据点独立组件（功能建筑/入口大牌/渡口牌，见 hub-parts.ts）
-    default: return null;
-  }
+  stats(): { roots: number; cache: number; pendingBytes: number; bytes: number; maxBytes: number; ready: boolean };
 }
 
 interface RootEntry {
+  staticFrame: boolean;
+  lastPanorama?: string;
   root: Object3D;
   loop: LoopSpec;
   poseOpts: { style?: string; subtype?: string };
@@ -186,18 +65,49 @@ interface RootEntry {
   driftCycleFrames?: number;
 }
 
+// 只为发布后不再改写的模型帧赋予编号。下游缩放缓存只记编号，避免延长位图生命周期。
+const frameIds = new WeakMap<CanvasImageSource, number>();
+let frameSerial = 0;
+export function modelFrameId(image: CanvasImageSource): number | undefined {
+  return frameIds.get(image);
+}
+
 export function createModel3D(specs: ModelSpecs): Model3DApi {
   /* ---------- 懒初始化的渲染器/场景/相机（全游戏只建一套） ---------- */
   let renderer: THREE.WebGLRenderer | null = null;
   let scene: THREE.Scene | null = null;
   let camera: THREE.OrthographicCamera | null = null;
-  let pixCanvas: HTMLCanvasElement | null = null;
-  let pixCtx: CanvasRenderingContext2D | null = null;
 
   const api: Model3DApi = {
     ready: false,
     has(key: string): boolean {
       return !!specs[key];
+    },
+    beginFrame() {
+      tracking = !!renderer?.capabilities.isWebGL2;
+      draws.clear();
+    },
+    finishFrame,
+    releaseScene() {
+      clearPredictions();
+      // 布景几何只服务一个场景，人物和界面图标会跨场景复用。
+      const geometries = new Set<THREE.BufferGeometry>();
+      const materials = new Set<THREE.Material>();
+      for (const [key, entry] of roots) {
+        if (!key.startsWith('scene:')) continue;
+        entry.root.traverse(node => {
+          const mesh = node as THREE.Mesh;
+          if (mesh.geometry) geometries.add(mesh.geometry);
+          if (mesh.material) {
+            for (const material of [mesh.material].flat()) materials.add(material);
+          }
+        });
+        if (entry.lastPanorama) cache.delete(entry.lastPanorama);
+        roots.delete(key);
+      }
+      for (const geometry of geometries) geometry.dispose();
+      for (const material of materials) material.dispose();
+      renderer?.renderLists.dispose();
     },
     keys(): string[] {
       return Object.keys(specs);
@@ -216,7 +126,7 @@ export function createModel3D(specs: ModelSpecs): Model3DApi {
       if (!spec) return null;
       /* 同一状态模型可声明多段动画（walk/stand）：按段名在本模型上选段，
        * 帧数/周期读该段自己的 LoopSpec；没声明或段名对不上时逐字回落旧单段口径。 */
-      const loops = B.animSpecsFor(spec) as LoopSpec[];
+      const loops = clips(key);
       const loop = (anim && loops.find((l) => l.name === anim)) || loops[0] || (B.loopSpecFor(spec) as LoopSpec);
       const fps = loop.fps || 8;
       const frames = loop.frames || 8;
@@ -243,14 +153,14 @@ export function createModel3D(specs: ModelSpecs): Model3DApi {
         const box = (entry.root.userData.__union as THREE.Box3 | undefined) || new THREE.Box3().setFromObject(entry.root);
         const W = Math.max(1, Math.round(w));
         const H = Math.max(1, Math.round(h));
-        const { cx, cy, halfW, halfH } = fitExtent(box, W / H);
+        const { cx, cy, halfW, halfH, cos } = fitExtent(box, W / H, spec.viewElevDeg);
         const ax = typeof anchor.x === 'number' ? anchor.x : cx;
-        const ay = typeof anchor.y === 'number' ? anchor.y : cy;
+        const ay = typeof anchor.y === 'number' ? cy + (anchor.y - cy) * cos : cy;
         const px = ((ax - (cx - halfW)) / (2 * halfW)) * W;
         const py = (1 - (ay - (cy - halfH)) / (2 * halfH)) * H;
         const out: AnchorPx = { cx: px, cy: py };
         if (typeof anchor.w === 'number') out.w = (anchor.w / (2 * halfW)) * W;
-        if (typeof anchor.h === 'number') out.h = (anchor.h / (2 * halfH)) * H;
+        if (typeof anchor.h === 'number') out.h = (anchor.h * cos / (2 * halfH)) * H;
         return out;
       } catch {
         return null;
@@ -269,8 +179,8 @@ export function createModel3D(specs: ModelSpecs): Model3DApi {
         return null;
       }
     },
-    stats(): { roots: number; cache: number; ready: boolean } {
-      return { roots: roots.size, cache: cache.size, ready: api.ready };
+    stats(): { roots: number; cache: number; pendingBytes: number; bytes: number; maxBytes: number; ready: boolean } {
+      return { roots: roots.size, cache: cache.size, pendingBytes: pixels.bytes, bytes: cache.bytes, maxBytes: cache.maxBytes, ready: api.ready };
     },
   };
 
@@ -287,25 +197,10 @@ export function createModel3D(specs: ModelSpecs): Model3DApi {
     } catch {
       return false;
     }
+    renderer.domElement.addEventListener('webglcontextlost', clearPredictions);
     renderer.setPixelRatio(1);
-    renderer.outputColorSpace = THREE.SRGBColorSpace;
-    /* 光照与量化共用常量（#3/#108/#322/#321）：灯光档位、色阶档口径与离线 render-page
-     * 共用同一份数值表（见 RENDER_LIGHT_PRESET / QUANTIZE_DEFAULTS），改一处两边同步。
-     * ACESFilmic 保留：这是色调映射不是雾替代品；雾与平涂口径见下方场景雾与材质裁定，
-     * 以及 gap500-rulings「雾方案」一节，禁止只改单边光照。 */
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = RENDER_LIGHT_PRESET.exposure;
     scene = new THREE.Scene();
-    scene.add(new THREE.HemisphereLight(RENDER_LIGHT_PRESET.hemiSky, RENDER_LIGHT_PRESET.hemiGround, RENDER_LIGHT_PRESET.hemiIntensity));
-    const key = new THREE.DirectionalLight(RENDER_LIGHT_PRESET.keyColor, RENDER_LIGHT_PRESET.keyIntensity);
-    key.position.set(...RENDER_LIGHT_PRESET.keyPos);
-    scene.add(key);
-    const rim = new THREE.DirectionalLight(RENDER_LIGHT_PRESET.rimColor, RENDER_LIGHT_PRESET.rimIntensity);
-    rim.position.set(...RENDER_LIGHT_PRESET.rimPos);
-    scene.add(rim);
-    const fill = new THREE.DirectionalLight(RENDER_LIGHT_PRESET.fillColor, RENDER_LIGHT_PRESET.fillIntensity);
-    fill.position.set(...RENDER_LIGHT_PRESET.fillPos);
-    scene.add(fill);
+    lightStudio(THREE, renderer, scene);
     /* 场景雾（#3 雾方案）：运行时单件取景是正交近距渲染，模型纵深只有数个世界单位，
      * 全场线性雾会把前景件整体染雾、与「远景岩体随距离变淡变蓝」的原作深度来源对不上。
      * 因此此处不挂全场 scene.fog，而以裁定登记取代：深度分带由潜水 2D 后处理层
@@ -315,165 +210,160 @@ export function createModel3D(specs: ModelSpecs): Model3DApi {
     camera = new THREE.OrthographicCamera(-2, 2, 1.2, -1.2, 0.1, 100);
     camera.position.set(0, 0, 10);
     camera.lookAt(0, 0, 0);
-    pixCanvas = document.createElement('canvas');
-    pixCtx = pixCanvas.getContext('2d', { willReadFrequently: true });
     return true;
   }
 
-  /** 取景半宽/半高（世界单位）：fitCameraBox 与 anchorPx 共用同一套算法，
-   *  保证文字落点与模型帧像素严丝合缝。此前场景层手写分数直接乘画布
-   *  尺寸时漏掉了 1.12 倍边距，牌面文字因此系统性偏上数十像素。 */
-  function fitExtent(box: THREE.Box3, aspect: number): { cx: number; cy: number; halfW: number; halfH: number } {
-    const size = new THREE.Vector3();
-    const center = new THREE.Vector3();
-    box.getSize(size);
-    box.getCenter(center);
-    const pad = 1.12;
-    const hw = Math.max((size.x * pad) / 2, 0.001);
-    const hh = Math.max((size.y * pad) / 2, 0.001);
-    const halfW = Math.max(hw, hh * aspect);
-    const halfH = halfW / aspect;
-    return { cx: center.x, cy: center.y, halfW, halfH };
-  }
-
-  function fitCameraBox(box: THREE.Box3, aspect: number, elevDeg?: number): void {
+  function setFixedCamera(w: number, h: number, elevDeg?: number, centerUp?: number): void {
     if (!camera) return;
-    const { cx, cy, halfW, halfH } = fitExtent(box, aspect);
-    camera.left = cx - halfW;
-    camera.right = cx + halfW;
-    camera.top = cy + halfH;
-    camera.bottom = cy - halfH;
-    camera.updateProjectionMatrix();
-    /* 展示俯视（sushi kind）：相机从正前方抬到俯视位看向包围盒中心，
-     * 正交投影的左右/上下范围仍按未倾斜包围盒定，故画面横向与竖向步长
-     * 不变，只换视向——盘面与卷心切面才出得来。未写该字段一律正向，
-     * 保证其余模型的取景逐像素不变。 */
+    const aspect = w / h;
+    const halfW = aspect > 4 ? 4.2 : 4.8;
+    const halfH = halfW / aspect;
+    /* 俯视倾斜（餐厅全景）：与离线 render-page 的 setFixedCamera 同口径——
+     * 相机抬到俯视位向下看，正交竖轴变为 up = y·cosE − z·sinE，frustum
+     * 中心在 up 轴取 centerUp，横向步长不变；近处下沉、远处上浮，吧台
+     * 台面与地板顶面露出。未登记 elevDeg 的固定场景回到正前方原位，
+     * 保证其余整屏背景逐像素不变。 */
     const elev = Number(elevDeg) || 0;
+    const cUp = Number(centerUp) || 0;
+    camera.left = -halfW;
+    camera.right = halfW;
+    camera.top = cUp + halfH;
+    camera.bottom = cUp - halfH;
+    camera.updateProjectionMatrix();
     if (elev) {
       const el = (elev * Math.PI) / 180;
       const d = 10;
-      camera.position.set(cx, cy + d * Math.sin(el), d * Math.cos(el));
-      camera.lookAt(cx, cy, box.getCenter(new THREE.Vector3()).z);
+      /* 目标点取 (0, cUp/cosE, 0)：它在相机竖轴上的坐标恰为 cUp，于是世界点
+       * 相对目标的竖轴坐标 = (y·cosE − z·sinE) − cUp，与规格口径一致，场景层
+       * 2D 玩法层按同一公式换算落点，不必再猜相机摆位。 */
+      const ty = cUp / Math.cos(el);
+      camera.position.set(0, ty + d * Math.sin(el), d * Math.cos(el));
+      camera.lookAt(0, ty, 0);
     } else {
       camera.position.set(0, 0, 10);
       camera.lookAt(0, 0, 0);
     }
   }
 
-  function setFixedCamera(w: number, h: number): void {
-    if (!camera) return;
-    const aspect = w / h;
-    const halfW = aspect > 4 ? 4.2 : 4.8;
-    const halfH = halfW / aspect;
-    camera.left = -halfW;
-    camera.right = halfW;
-    camera.top = halfH;
-    camera.bottom = -halfH;
-    camera.updateProjectionMatrix();
-  }
-
-  function unionBoxOfLoop(root: Object3D, frames: number, poseOpts: { style?: string; subtype?: string }): THREE.Box3 {
-    const box = new THREE.Box3();
-    const tmp = new THREE.Box3();
-    const n = Math.max(1, frames || 1);
-    for (let i = 0; i < n; i++) {
-      (B.poseAnim as (r: Object3D, u: number, o?: unknown) => void)(root, i / n, poseOpts);
-      root.updateMatrixWorld(true);
-      tmp.setFromObject(root);
-      box.union(tmp);
-    }
-    (B.poseAnim as (r: Object3D, u: number, o?: unknown) => void)(root, 0, poseOpts);
-    return box;
-  }
-
   /* ---------- 按键缓存：模型根 + 该模型整轮并集包围盒 ---------- */
   const roots = new Map<string, RootEntry>(); // key -> {root, union, loop, fixedFrame}
-  const unions = new Map<string, THREE.Box3>(); // key -> 同模型全部动画段共享的整轮并集包围盒
-  const cache = new Map<string, HTMLCanvasElement>(); // key|w|h|phaseQ -> canvas
-  const CACHE_MAX = 2048; // 角色改走 24fps 后单模型相位数涨到 67 帧（待机 2.8 秒），上限同步放宽防互相驱逐
+  const framing = new Map<string, Framing>();
+  const animations = new Map<string, LoopSpec[]>();
+
+  function clips(key: string) {
+    let loops = animations.get(key);
+    if (!loops) {
+      loops = B.animSpecsFor(specs[key]) as LoopSpec[];
+      animations.set(key, loops);
+    }
+    return loops;
+  }
+
+  const cache = new CanvasCache(128 * 1024 * 1024, 2048);
 
   function lcmFrames(a: number, b: number): number {
     const gcd = (x: number, y: number): number => (y ? gcd(y, x % y) : x);
     return (a / gcd(a, b)) * b;
   }
 
-  function cachePut(k: string, v: HTMLCanvasElement): void {
-    if (cache.has(k)) cache.delete(k);
-    cache.set(k, v);
-    while (cache.size > CACHE_MAX) {
-      const first = cache.keys().next().value as string;
-      cache.delete(first);
-    }
+  const pixels = new PixelReadback();
+  // 同一模型可能以不同相位出现多次。绘制次序只用于预测，最终仍按完整缓存键取图。
+  type Track = {
+    entry: RootEntry; key: string; w: number; h: number; frame: number;
+    seen: number; due: number; pending?: string;
+  };
+  const tracks = new Map<string, Track>();
+  const draws = new Map<string, number>();
+  let tick = 0;
+  let tracking = false;
+
+  function clearPredictions() {
+    tracking = false;
+    pixels.clear();
+    tracks.clear();
+    draws.clear();
   }
 
-  function quantizeCanvas(canvas: HTMLCanvasElement, levels: number): void {
-    if (!levels || levels <= 1 || !pixCtx) return;
-    const img = pixCtx.getImageData(0, 0, canvas.width, canvas.height);
-    const d = img.data;
-    const max = levels - 1;
-    for (let i = 0; i < d.length; i += 4) {
-      if (d[i + 3] === 0) continue;
-      for (let c = 0; c < 3; c++) {
-        const v = d[i + c] / 255;
-        d[i + c] = Math.round((Math.round(v * max) / max) * 255);
+  function observe(entry: RootEntry, key: string, w: number, h: number, frame: number, ck: string) {
+    const group = [key, entry.anim, w, h].join('|');
+    const ordinal = draws.get(group) ?? 0;
+    draws.set(group, ordinal + 1);
+    const id = group + '|' + ordinal;
+    const track = tracks.get(id);
+    if (!track) {
+      tracks.set(id, { entry, key, w, h, frame, seen: tick, due: -1 });
+      return;
+    }
+    track.seen = tick;
+    if (frame === track.frame) return;
+    if (track.pending && track.pending !== ck) pixels.discard(track.pending);
+    track.pending = undefined;
+    track.due = frame === track.frame + 1 ? tick : -1;
+    track.frame = frame;
+  }
+
+  function finishFrame(playing = true) {
+    if (!tracking || !renderer) return;
+    tracking = false;
+    if (!playing) {
+      clearPredictions();
+      return;
+    }
+    let count = 0;
+    let submitted = 0;
+    for (const [id, track] of tracks) {
+      if (track.seen !== tick) {
+        if (track.pending) pixels.discard(track.pending);
+        tracks.delete(id);
+        continue;
+      }
+      if (track.due !== tick) continue;
+      const { entry } = track;
+      // 大幅场景和小件不能在一次提交中挤满缓冲区。人物优先，布景允许稍后再准备。
+      if ((entry.loop.fps || 8) <= 12 && (count >= 4 || submitted >= 512 * 512 * 4)) {
+        track.due++;
+        continue;
+      }
+      const next = track.frame + 1;
+      const n = entry.loop.frames || 1;
+      const phase = ((next % n) + n) % n / n;
+      renderFrame(track.key, track.w, track.h, phase, entry.anim, next / (entry.loop.fps || 8), track);
+      if (track.pending) {
+        count++;
+        submitted += track.w * track.h * 4;
       }
     }
-    pixCtx.putImageData(img, 0, 0);
+    // 离屏画布没有合成器帮忙提交命令，必须在交还主线程之前发给显卡。
+    if (submitted > 0) renderer.getContext().flush();
+    tick++;
   }
 
   function getRoot(key: string, anim?: string): RootEntry | null {
-    /* 同一状态模型的每段动画各建一份几何根（stand 段几何是站姿、walk 段是步态），
-     * 缓存键带 anim 后缀，动画只在本模型的对应根上生效、绝不跨模型借用。 */
-    const ck = anim ? key + '|' + anim : key;
+    const spec = specs[key];
+    if (!spec || !ensureGL()) return null;
+    const loops = clips(key);
+    const loop = (anim && loops.find(l => l.name === anim)) || loops[0];
+    const useAnim = loop.name;
+    // 锚点查询经常省略动画名，与默认动作共用同一个根。
+    const ck = useAnim ? key + '|' + useAnim : key;
     const hit = roots.get(ck);
     if (hit) return hit;
-    const spec = specs[key];
-    if (!spec) return null;
-    if (!ensureGL()) return null;
-    const loops = B.animSpecsFor(spec) as LoopSpec[];
-    const loop = (anim && loops.find((l) => l.name === anim)) || loops[0] || (B.loopSpecFor(spec) as LoopSpec);
-    const useAnim = loop.name;
-    let root: Object3D | null = null;
-    try {
-      const effSpec = useAnim === 'stand' ? { ...spec, opts: { ...(spec.opts || {}), stance: 'stand' } } : spec;
-      root = buildBySpec({ ...specs, [key]: effSpec }, key);
-    } catch {
-      root = null;
-    }
+    const root = buildModel(spec, useAnim);
     if (!root) return null;
+    prepareMeshShading(root);
     const poseOpts = { style: loop.style, subtype: loop.subtype };
     const fixedFrame = !!spec.fixedFrame;
-    if (!fixedFrame) {
-      /* 同模型多段共享同一取景范围：stand 与 walk 各自按整轮并集定取景
-       * 时，行走段双脚前后伸开会把范围撑大，停步切换就同时发生缩放与
-       * 中心漂移。首次为某模型建根时把全部动画段的并集算好并按 key
-       * 缓存，本段与后续段都直接命中，不再逐段重算。 */
-      let union = unions.get(key) || null;
-      if (!union) {
-        union = new THREE.Box3();
-        for (const l of loops) {
-          let segRoot: Object3D | null = null;
-          let segOpts = { style: l.style, subtype: l.subtype };
-          try {
-            if (l.name && l.name === useAnim) {
-              segRoot = root;
-            } else {
-              const segEff = l.subtype === 'stand'
-                ? { ...spec, opts: { ...(spec.opts || {}), stance: 'stand' } }
-                : (l.subtype === 'walk' && spec.kind === 'person'
-                  ? { ...spec, opts: { ...(spec.opts || {}), stance: 'walk' } }
-                  : spec);
-              segRoot = buildBySpec({ ...specs, [key]: segEff }, key);
-            }
-          } catch { segRoot = null; }
-          if (!segRoot) continue;
-          const segUnion = unionBoxOfLoop(segRoot, l.frames || 1, segOpts);
-          if (!segUnion.isEmpty()) union.union(segUnion);
-        }
-        if (union.isEmpty()) union = unionBoxOfLoop(root, loop.frames || 1, poseOpts);
-        unions.set(key, union);
-      }
-      root.userData.__union = union;
+    let info = spec.framing ?? framing.get(key);
+    if (!info) {
+      info = measureModel(spec, loops, { root, loop });
+      framing.set(key, info);
+    }
+    const staticFrame = info.still[loops.indexOf(loop)];
+    if (info.bounds) {
+      const box = new THREE.Box3();
+      box.min.fromArray(info.bounds);
+      box.max.fromArray(info.bounds, 3);
+      root.userData.__union = box;
     }
     /* 单向轮播云按绝对时间走自己的速度：扫描命名节点记下漂移周期帧数，
      * 供 renderFrame 的联合周期缓存键使用（农场云 192 帧、餐厅云 114 帧）。 */
@@ -482,7 +372,7 @@ export function createModel3D(specs: ModelSpecs): Model3DApi {
       if (o.name === 'restClouds') driftCycleFrames = Math.max(driftCycleFrames, Math.round((B.REST_CLOUD_TILE_W / B.REST_CLOUD_SPEED) * (loop.fps || 12)));
       else if (o.name === 'farmClouds') driftCycleFrames = Math.max(driftCycleFrames, Math.round((B.FARM_CLOUD_TILE_W / B.FARM_CLOUD_SPEED) * (loop.fps || 12)));
     });
-    const entry: RootEntry = { root, loop, poseOpts, fixedFrame, spec, anim: useAnim, driftCycleFrames };
+    const entry: RootEntry = { root, loop, poseOpts, fixedFrame, staticFrame, spec, anim: useAnim, driftCycleFrames };
     roots.set(ck, entry);
     return entry;
   }
@@ -492,8 +382,8 @@ export function createModel3D(specs: ModelSpecs): Model3DApi {
    * 渲染尺寸上限 RENDER_MAX_DIM（2560）：覆盖整屏背景 1280×720 与离线 2 倍采样宽，
    * 不再把整屏先截到方形再放大。超过上限的超宽条带按比例等比缩到上限内，
    * 避免单边截断改构图。完整口径见 gap500-rulings「离屏上限」。 */
-  function renderFrame(key: string, w: number, h: number, phase: number, anim?: string, tSec?: number): HTMLCanvasElement | null {
-    if (!ensureGL() || !renderer || !scene || !pixCanvas || !pixCtx) return null;
+  function renderFrame(key: string, w: number, h: number, phase: number, anim?: string, tSec?: number, predict?: Track): HTMLCanvasElement | null {
+    if (!ensureGL() || !renderer || !scene || renderer.getContext().isContextLost()) return null;
     w = Math.max(1, Math.round(w));
     h = Math.max(1, Math.round(h));
     if (w > RENDER_MAX_DIM || h > RENDER_MAX_DIM) {
@@ -508,46 +398,65 @@ export function createModel3D(specs: ModelSpecs): Model3DApi {
      * 让相邻采样帧别名到同一缓存图）；带单向轮播云且给了绝对时间时，还要认
      * 漂移周期帧序，两个周期取最小公倍帧数作联合周期，键才与画面一一对应
      * （农场云漂移周期与循环周期相等，联合周期不变）。 */
-    let keyPhase = String(Math.round(u * 256) % 256);
+    let keyPhase = entry.staticFrame ? '0' : String(Math.round(u * 256) % 256);
     if (tSec != null && entry.driftCycleFrames) {
       const fps = entry.loop.fps || 12;
       const absFrame = Math.round(tSec * fps);
       const cyc = lcmFrames(entry.loop.frames || 1, entry.driftCycleFrames);
       keyPhase = 't' + String(((absFrame % cyc) + cyc) % cyc);
     }
-    const ck = `${key}|${anim || ''}|${w}x${h}|${keyPhase}`;
+    const ck = `${key}|${entry.anim || ''}|${w}x${h}|${keyPhase}`;
+    if (tracking && tSec != null && !entry.staticFrame) {
+      observe(entry, key, w, h, Math.round(tSec * (entry.loop.fps || 8)), ck);
+    }
     const hit = cache.get(ck);
     if (hit) return hit;
-    const root = entry.root;
-    /* 同一时刻只渲染当前模型：旧代码只 add 不 remove，前几帧的根会一直留在
-     * 场景里和后来的模型叠画（小船图里凭空多出背景与其它模型就是这么来的）。
-     * 渲染前先把上一个根摘掉，渲染后再摘，保持模板根常驻缓存但不常驻场景。 */
-    if (!scene.getObjectById(root.id)) scene.add(root);
-    (B.poseAnim as (r: Object3D, phase: number, o?: unknown) => void)(root, u, tSec != null ? { ...entry.poseOpts, tSec } : entry.poseOpts);
-    renderer.setSize(w, h, false);
-    renderer.domElement.width = w;
-    renderer.domElement.height = h;
-    if (entry.fixedFrame) setFixedCamera(w, h);
-    else if (root.userData.__union) fitCameraBox(root.userData.__union as THREE.Box3, w / h, entry.spec.viewElevDeg);
-    else fitCameraBox(new THREE.Box3().setFromObject(root), w / h, entry.spec.viewElevDeg);
-    if (!camera) return null;
-    renderer.render(scene, camera);
-    scene.remove(root);
-    pixCanvas.width = w;
-    pixCanvas.height = h;
-    pixCtx.imageSmoothingEnabled = false;
-    pixCtx.clearRect(0, 0, w, h);
-    pixCtx.drawImage(renderer.domElement, 0, 0, w, h);
-    /* 量化档口径（#108/#322）：规格未写 quantize 时不再默认 0 不量化，改走 QUANTIZE_DEFAULTS
-     * 按类别回落（与离线 render-page / gen-model-specs 同表），离线与运行时同档对照才可信。
-     * 规格已显式写 quantize（含 0）时以规格为准，保住「某件就是不要量化」的登记自由。 */
-    quantizeCanvas(pixCanvas, entry.spec.quantize ?? QUANTIZE_DEFAULTS[entry.spec.kind ?? ''] ?? 0);
-    const out = document.createElement('canvas');
-    out.width = w;
-    out.height = h;
-    out.getContext('2d')!.drawImage(pixCanvas, 0, 0);
-    cachePut(ck, out);
+    // 同相位的灯笼和水箱会请求同一张图。重复预测不能在提交阶段提前读回。
+    if (pixels.has(ck)) {
+      if (predict) return null;
+    } else {
+      if (predict && pixels.bytes + w * h * 4 > pixels.limit) return null;
+      if (!drawModel(entry, w, h, u, tSec)) return null;
+      if (predict) {
+        pixels.prepare(renderer.getContext() as WebGL2RenderingContext, ck, w, h);
+        predict.pending = ck;
+        return null;
+      }
+    }
+    const levels = entry.spec.quantize ?? COLOR_STEPS[String(entry.spec.cat)] ?? COLOR_STEPS.ui;
+    const out = pixels.capture(renderer.getContext(), ck, w, h, levels);
+    frameIds.set(out, ++frameSerial);
+    // 单向卷动的全景长达数百帧，下一轮到来之前早已被淘汰。保留最近一帧，
+    // 避免背景连续挤掉人物与小幅循环动画。
+    if (!entry.staticFrame && w * h >= 512 * 512) {
+      if (entry.lastPanorama) cache.delete(entry.lastPanorama);
+      entry.lastPanorama = ck;
+    }
+    cache.set(ck, out);
     return out;
+  }
+
+  function drawModel(entry: RootEntry, w: number, h: number, u: number, tSec?: number) {
+    if (!renderer || !scene || !camera) return false;
+    const root = entry.root;
+    (B.poseAnim as (r: Object3D, phase: number, o?: unknown) => void)(root, u, tSec != null ? { ...entry.poseOpts, tSec } : entry.poseOpts);
+    const surface = renderer.domElement;
+    if (surface.width < w || surface.height < h) {
+      renderer.setSize(Math.max(w, surface.width), Math.max(h, surface.height), false);
+    }
+    renderer.setViewport(0, 0, w, h);
+    renderer.setScissor(0, 0, w, h);
+    renderer.setScissorTest(true);
+    if (entry.fixedFrame) setFixedCamera(w, h, entry.spec.viewElevDeg, entry.spec.viewCenterUp);
+    else if (root.userData.__union) frameModel(camera, root.userData.__union as THREE.Box3, w / h, entry.spec.viewElevDeg);
+    else frameModel(camera, new THREE.Box3().setFromObject(root), w / h, entry.spec.viewElevDeg);
+    scene.add(root);
+    try {
+      renderer.render(scene, camera);
+    } finally {
+      scene.remove(root);
+    }
+    return true;
   }
 
   if (ensureGL()) api.ready = true;

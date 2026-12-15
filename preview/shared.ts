@@ -7,6 +7,8 @@
  * 每页结构：<nav data-nav></nav> 占位 + <body data-page="fish"> 标当前页，
  * 本文件负责把导航链接补齐并高亮当前页。
  */
+import { lightStudio } from '../tools/render3d/studio.ts';
+
 (function () {
   'use strict';
 
@@ -172,6 +174,7 @@
   function stars(n) { return '★★★★'.slice(0, Math.max(0, Math.min(4, n || 0))) || '★'; }
 
   window.PreviewShared = {
+    lightStudio,
     $: $, $$: $$, esc: esc, fmtBytes: fmtBytes, manifest: manifest,
     assetByKey: assetByKey, assetCard: assetCard, imgBox: imgBox,
     openAssetDetail: openAssetDetail, bindZoom: bindZoom, bindImgBg: bindImgBg, stars: stars,

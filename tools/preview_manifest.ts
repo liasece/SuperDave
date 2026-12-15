@@ -17,6 +17,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { CHARACTERS, portraitModelFor } from '../src/scripts/render3d/character-config.ts';
 import { DATA } from '../src/scripts/data/game-data.ts';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -31,6 +32,7 @@ const MODEL_EXTS = new Set(['.glb', '.gltf', '.obj']);
 const CHAR_NAMES: Record<string, string> = {
   dave_diving: '戴夫·潜泳状态（横向游泳）', dave_daily_front: '戴夫·日常正面立绘', dave_chef_front: '戴夫·帮厨正面立绘',
   dave_daily: '戴夫·日常状态（侧面行走/站立同模双动画）', dave_gear: '戴夫·装备状态（侧面持叉行走/站立同模双动画）',
+  dave_landfarm: '戴夫·陆地农场状态（俯视背面行走/站立同模双动画）',
   dave_chef: '戴夫·帮厨状态（端盘行走/站立同模双动画）',
   customer_a_daily: '顾客 A·上班族日常状态', customer_b_daily: '顾客 B·女游客日常状态', customer_c_daily: '顾客 C·豪爽大叔日常状态',
   smith_daily: '铁匠·村庄日常状态', kobura_daily: '柯布拉·村庄日常状态', elder_daily: '村长·村庄日常状态',
@@ -79,8 +81,9 @@ function parseIconUsages(): Record<string, string[]> {
     const icon = (w as { icon?: string }).icon;
     add(icon, (w as { name?: string }).name);
   }
-  for (const c of DATA.customers ?? []) add(c.img, c.name);
-  for (const v of DATA.villagers ?? []) add(v.icon, v.name);
+  /* 顾客/村民只存人物 id：预览清单的图标键统一经 character-config 唯一表查头像状态（chars:<id>_daily 派生只属工具侧，与 actors KEYS 派生同源，不进场景与数据表）。 */
+  for (const c of DATA.customers ?? []) add(portraitModelFor(c.char) ?? '', c.name);
+  for (const v of DATA.villagers ?? []) add(portraitModelFor(v.char) ?? '', v.name);
   for (const m of Object.values(DATA.materials ?? {})) add(m.icon, m.name);
   return usages;
 }
@@ -248,7 +251,10 @@ function scanModels(): Array<Record<string, unknown>> {
       const parts = rel.split('/');
       const cat = parts.length > 1 ? parts[0] : 'root';
       const stem = name.slice(0, name.length - ext.length);
+      const char = cat === 'chars' ? CHARACTERS.find(c => c.states.some(s => s.model === 'chars:' + stem)) : undefined;
+      const state = char?.states.find(s => s.model === 'chars:' + stem);
       models.push({
+        ...(char && state ? { character: char.id, label: char.label, state: state.state, actions: state.anims } : {}),
         file: name, stem, cat,
         rel: `${MODEL_DIR}/${rel}`,
         src: path.relative(path.join(ROOT, 'preview'), full).split(path.sep).join('/'),

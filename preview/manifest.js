@@ -287,9 +287,36 @@ window.PREVIEW_MANIFEST = {
  },
  "shots": [
   {
+   "file": "beach_day_panorama.png",
+   "src": "../tools/shots/beach_day_panorama.png",
+   "bytes": 76930,
+   "size": {
+    "w": 1280,
+    "h": 720
+   }
+  },
+  {
+   "file": "boat_after_swim_right.png",
+   "src": "../tools/shots/boat_after_swim_right.png",
+   "bytes": 171189,
+   "size": {
+    "w": 1280,
+    "h": 720
+   }
+  },
+  {
+   "file": "boat_move_right.png",
+   "src": "../tools/shots/boat_move_right.png",
+   "bytes": 177906,
+   "size": {
+    "w": 1280,
+    "h": 720
+   }
+  },
+  {
    "file": "boss.png",
    "src": "../tools/shots/boss.png",
-   "bytes": 127935,
+   "bytes": 176524,
    "size": {
     "w": 1280,
     "h": 720
@@ -316,7 +343,7 @@ window.PREVIEW_MANIFEST = {
   {
    "file": "codex.png",
    "src": "../tools/shots/codex.png",
-   "bytes": 86647,
+   "bytes": 79881,
    "size": {
     "w": 1280,
     "h": 720
@@ -325,7 +352,7 @@ window.PREVIEW_MANIFEST = {
   {
    "file": "dive.png",
    "src": "../tools/shots/dive.png",
-   "bytes": 94385,
+   "bytes": 175476,
    "size": {
     "w": 1280,
     "h": 720
@@ -398,6 +425,141 @@ window.PREVIEW_MANIFEST = {
    "file": "dive_probe12_afterD.png",
    "src": "../tools/shots/dive_probe12_afterD.png",
    "bytes": 263817,
+   "size": {
+    "w": 1280,
+    "h": 720
+   }
+  },
+  {
+   "file": "dive_probe12_end.png",
+   "src": "../tools/shots/dive_probe12_end.png",
+   "bytes": 253726,
+   "size": {
+    "w": 1280,
+    "h": 720
+   }
+  },
+  {
+   "file": "dive_probe13_card.png",
+   "src": "../tools/shots/dive_probe13_card.png",
+   "bytes": 289167,
+   "size": {
+    "w": 1280,
+    "h": 720
+   }
+  },
+  {
+   "file": "dive_probe13_down.png",
+   "src": "../tools/shots/dive_probe13_down.png",
+   "bytes": 275468,
+   "size": {
+    "w": 1280,
+    "h": 720
+   }
+  },
+  {
+   "file": "dive_probe13_surface.png",
+   "src": "../tools/shots/dive_probe13_surface.png",
+   "bytes": 217957,
+   "size": {
+    "w": 1280,
+    "h": 720
+   }
+  },
+  {
+   "file": "dive_probe14_card.png",
+   "src": "../tools/shots/dive_probe14_card.png",
+   "bytes": 290719,
+   "size": {
+    "w": 1280,
+    "h": 720
+   }
+  },
+  {
+   "file": "dive_probe14_down.png",
+   "src": "../tools/shots/dive_probe14_down.png",
+   "bytes": 275939,
+   "size": {
+    "w": 1280,
+    "h": 720
+   }
+  },
+  {
+   "file": "dive_probe14_shark.png",
+   "src": "../tools/shots/dive_probe14_shark.png",
+   "bytes": 274322,
+   "size": {
+    "w": 1280,
+    "h": 720
+   }
+  },
+  {
+   "file": "dive_probe14_surface.png",
+   "src": "../tools/shots/dive_probe14_surface.png",
+   "bytes": 205615,
+   "size": {
+    "w": 1280,
+    "h": 720
+   }
+  },
+  {
+   "file": "dive_probe15_card.png",
+   "src": "../tools/shots/dive_probe15_card.png",
+   "bytes": 280947,
+   "size": {
+    "w": 1280,
+    "h": 720
+   }
+  },
+  {
+   "file": "dive_probe15_open.png",
+   "src": "../tools/shots/dive_probe15_open.png",
+   "bytes": 203718,
+   "size": {
+    "w": 1280,
+    "h": 720
+   }
+  },
+  {
+   "file": "dive_probe15_shark.png",
+   "src": "../tools/shots/dive_probe15_shark.png",
+   "bytes": 232928,
+   "size": {
+    "w": 1280,
+    "h": 720
+   }
+  },
+  {
+   "file": "dive_probe16_card.png",
+   "src": "../tools/shots/dive_probe16_card.png",
+   "bytes": 287862,
+   "size": {
+    "w": 1280,
+    "h": 720
+   }
+  },
+  {
+   "file": "dive_probe16_down.png",
+   "src": "../tools/shots/dive_probe16_down.png",
+   "bytes": 268797,
+   "size": {
+    "w": 1280,
+    "h": 720
+   }
+  },
+  {
+   "file": "dive_probe16_shark.png",
+   "src": "../tools/shots/dive_probe16_shark.png",
+   "bytes": 267275,
+   "size": {
+    "w": 1280,
+    "h": 720
+   }
+  },
+  {
+   "file": "dive_probe16_surface.png",
+   "src": "../tools/shots/dive_probe16_surface.png",
+   "bytes": 207254,
    "size": {
     "w": 1280,
     "h": 720
@@ -649,7 +811,7 @@ window.PREVIEW_MANIFEST = {
   {
    "file": "farm.png",
    "src": "../tools/shots/farm.png",
-   "bytes": 167224,
+   "bytes": 135907,
    "size": {
     "w": 1280,
     "h": 720
@@ -676,7 +838,7 @@ window.PREVIEW_MANIFEST = {
   {
    "file": "flow_01_dialog.png",
    "src": "../tools/shots/flow_01_dialog.png",
-   "bytes": 75640,
+   "bytes": 66210,
    "size": {
     "w": 1280,
     "h": 720
@@ -694,7 +856,7 @@ window.PREVIEW_MANIFEST = {
   {
    "file": "flow_02_hub.png",
    "src": "../tools/shots/flow_02_hub.png",
-   "bytes": 153081,
+   "bytes": 108924,
    "size": {
     "w": 1280,
     "h": 720
@@ -703,7 +865,7 @@ window.PREVIEW_MANIFEST = {
   {
    "file": "flow_02b_dive_start.png",
    "src": "../tools/shots/flow_02b_dive_start.png",
-   "bytes": 34958,
+   "bytes": 34658,
    "size": {
     "w": 1280,
     "h": 720
@@ -712,7 +874,7 @@ window.PREVIEW_MANIFEST = {
   {
    "file": "flow_03_dive_mid.png",
    "src": "../tools/shots/flow_03_dive_mid.png",
-   "bytes": 231648,
+   "bytes": 246458,
    "size": {
     "w": 1280,
     "h": 720
@@ -721,7 +883,7 @@ window.PREVIEW_MANIFEST = {
   {
    "file": "flow_04_results.png",
    "src": "../tools/shots/flow_04_results.png",
-   "bytes": 232027,
+   "bytes": 175178,
    "size": {
     "w": 1280,
     "h": 720
@@ -730,7 +892,7 @@ window.PREVIEW_MANIFEST = {
   {
    "file": "flow_05_restaurant.png",
    "src": "../tools/shots/flow_05_restaurant.png",
-   "bytes": 126291,
+   "bytes": 107054,
    "size": {
     "w": 1280,
     "h": 720
@@ -739,7 +901,7 @@ window.PREVIEW_MANIFEST = {
   {
    "file": "flow_05b_tea.png",
    "src": "../tools/shots/flow_05b_tea.png",
-   "bytes": 145017,
+   "bytes": 136962,
    "size": {
     "w": 1280,
     "h": 720
@@ -748,7 +910,7 @@ window.PREVIEW_MANIFEST = {
   {
    "file": "flow_06_cook_judge.png",
    "src": "../tools/shots/flow_06_cook_judge.png",
-   "bytes": 119593,
+   "bytes": 126378,
    "size": {
     "w": 1280,
     "h": 720
@@ -757,7 +919,7 @@ window.PREVIEW_MANIFEST = {
   {
    "file": "flow_07_cook_done.png",
    "src": "../tools/shots/flow_07_cook_done.png",
-   "bytes": 147415,
+   "bytes": 139019,
    "size": {
     "w": 1280,
     "h": 720
@@ -766,7 +928,7 @@ window.PREVIEW_MANIFEST = {
   {
    "file": "flow_07b_table_cleaned.png",
    "src": "../tools/shots/flow_07b_table_cleaned.png",
-   "bytes": 152407,
+   "bytes": 146668,
    "size": {
     "w": 1280,
     "h": 720
@@ -775,7 +937,7 @@ window.PREVIEW_MANIFEST = {
   {
    "file": "flow_08_night_settle.png",
    "src": "../tools/shots/flow_08_night_settle.png",
-   "bytes": 162368,
+   "bytes": 167270,
    "size": {
     "w": 1280,
     "h": 720
@@ -793,7 +955,7 @@ window.PREVIEW_MANIFEST = {
   {
    "file": "flow_09_hub_after_night.png",
    "src": "../tools/shots/flow_09_hub_after_night.png",
-   "bytes": 151465,
+   "bytes": 109487,
    "size": {
     "w": 1280,
     "h": 720
@@ -802,7 +964,7 @@ window.PREVIEW_MANIFEST = {
   {
    "file": "flow_10_shop.png",
    "src": "../tools/shots/flow_10_shop.png",
-   "bytes": 132874,
+   "bytes": 132407,
    "size": {
     "w": 1280,
     "h": 720
@@ -811,7 +973,7 @@ window.PREVIEW_MANIFEST = {
   {
    "file": "hub.png",
    "src": "../tools/shots/hub.png",
-   "bytes": 132045,
+   "bytes": 109311,
    "size": {
     "w": 1280,
     "h": 720
@@ -820,7 +982,7 @@ window.PREVIEW_MANIFEST = {
   {
    "file": "kelp.png",
    "src": "../tools/shots/kelp.png",
-   "bytes": 150312,
+   "bytes": 128123,
    "size": {
     "w": 1280,
     "h": 720
@@ -847,7 +1009,7 @@ window.PREVIEW_MANIFEST = {
   {
    "file": "minigame.png",
    "src": "../tools/shots/minigame.png",
-   "bytes": 35242,
+   "bytes": 30552,
    "size": {
     "w": 1280,
     "h": 720
@@ -856,7 +1018,7 @@ window.PREVIEW_MANIFEST = {
   {
    "file": "night.png",
    "src": "../tools/shots/night.png",
-   "bytes": 63077,
+   "bytes": 51576,
    "size": {
     "w": 1280,
     "h": 720
@@ -865,7 +1027,7 @@ window.PREVIEW_MANIFEST = {
   {
    "file": "panel_amulets.png",
    "src": "../tools/shots/panel_amulets.png",
-   "bytes": 193743,
+   "bytes": 126762,
    "size": {
     "w": 1280,
     "h": 720
@@ -883,7 +1045,7 @@ window.PREVIEW_MANIFEST = {
   {
    "file": "panel_materials.png",
    "src": "../tools/shots/panel_materials.png",
-   "bytes": 17870,
+   "bytes": 87921,
    "size": {
     "w": 1280,
     "h": 720
@@ -892,7 +1054,7 @@ window.PREVIEW_MANIFEST = {
   {
    "file": "panel_quests.png",
    "src": "../tools/shots/panel_quests.png",
-   "bytes": 167354,
+   "bytes": 121933,
    "size": {
     "w": 1280,
     "h": 720
@@ -901,7 +1063,7 @@ window.PREVIEW_MANIFEST = {
   {
    "file": "panel_weapons.png",
    "src": "../tools/shots/panel_weapons.png",
-   "bytes": 126086,
+   "bytes": 115989,
    "size": {
     "w": 1280,
     "h": 720
@@ -1009,7 +1171,7 @@ window.PREVIEW_MANIFEST = {
   {
    "file": "restaurant.png",
    "src": "../tools/shots/restaurant.png",
-   "bytes": 128410,
+   "bytes": 129490,
    "size": {
     "w": 1280,
     "h": 720
@@ -1018,7 +1180,7 @@ window.PREVIEW_MANIFEST = {
   {
    "file": "results.png",
    "src": "../tools/shots/results.png",
-   "bytes": 66854,
+   "bytes": 55378,
    "size": {
     "w": 1280,
     "h": 720
@@ -1027,7 +1189,7 @@ window.PREVIEW_MANIFEST = {
   {
    "file": "shop.png",
    "src": "../tools/shots/shop.png",
-   "bytes": 138310,
+   "bytes": 131449,
    "size": {
     "w": 1280,
     "h": 720
@@ -1073,6 +1235,42 @@ window.PREVIEW_MANIFEST = {
    "file": "slope_03_mid.png",
    "src": "../tools/shots/slope_03_mid.png",
    "bytes": 389065,
+   "size": {
+    "w": 1280,
+    "h": 720
+   }
+  },
+  {
+   "file": "spawn_at_left_edge.png",
+   "src": "../tools/shots/spawn_at_left_edge.png",
+   "bytes": 208337,
+   "size": {
+    "w": 1280,
+    "h": 720
+   }
+  },
+  {
+   "file": "spawn_at_right_edge.png",
+   "src": "../tools/shots/spawn_at_right_edge.png",
+   "bytes": 150495,
+   "size": {
+    "w": 1280,
+    "h": 720
+   }
+  },
+  {
+   "file": "spawn_center.png",
+   "src": "../tools/shots/spawn_center.png",
+   "bytes": 206893,
+   "size": {
+    "w": 1280,
+    "h": 720
+   }
+  },
+  {
+   "file": "spawn_map_center.png",
+   "src": "../tools/shots/spawn_map_center.png",
+   "bytes": 208943,
    "size": {
     "w": 1280,
     "h": 720
@@ -1153,7 +1351,7 @@ window.PREVIEW_MANIFEST = {
   {
    "file": "title.png",
    "src": "../tools/shots/title.png",
-   "bytes": 134370,
+   "bytes": 133236,
    "size": {
     "w": 1280,
     "h": 720
@@ -1169,9 +1367,117 @@ window.PREVIEW_MANIFEST = {
    }
   },
   {
+   "file": "tower_probe_card.png",
+   "src": "../tools/shots/tower_probe_card.png",
+   "bytes": 239896,
+   "size": {
+    "w": 1280,
+    "h": 720
+   }
+  },
+  {
+   "file": "tower_probe_card_real.png",
+   "src": "../tools/shots/tower_probe_card_real.png",
+   "bytes": 234363,
+   "size": {
+    "w": 1280,
+    "h": 720
+   }
+  },
+  {
+   "file": "tower_probe_down.png",
+   "src": "../tools/shots/tower_probe_down.png",
+   "bytes": 73408,
+   "size": {
+    "w": 1280,
+    "h": 720
+   }
+  },
+  {
+   "file": "tower_probe_down2.png",
+   "src": "../tools/shots/tower_probe_down2.png",
+   "bytes": 111177,
+   "size": {
+    "w": 1280,
+    "h": 720
+   }
+  },
+  {
+   "file": "tower_probe_open.png",
+   "src": "../tools/shots/tower_probe_open.png",
+   "bytes": 201186,
+   "size": {
+    "w": 1280,
+    "h": 720
+   }
+  },
+  {
+   "file": "tower_probe_open2.png",
+   "src": "../tools/shots/tower_probe_open2.png",
+   "bytes": 206702,
+   "size": {
+    "w": 1280,
+    "h": 720
+   }
+  },
+  {
+   "file": "tower_probe_roam.png",
+   "src": "../tools/shots/tower_probe_roam.png",
+   "bytes": 330336,
+   "size": {
+    "w": 1280,
+    "h": 720
+   }
+  },
+  {
+   "file": "tower_probe_roam2.png",
+   "src": "../tools/shots/tower_probe_roam2.png",
+   "bytes": 346930,
+   "size": {
+    "w": 1280,
+    "h": 720
+   }
+  },
+  {
+   "file": "tower_probe_spot.png",
+   "src": "../tools/shots/tower_probe_spot.png",
+   "bytes": 210482,
+   "size": {
+    "w": 1280,
+    "h": 720
+   }
+  },
+  {
+   "file": "tower_probe_spot_deep.png",
+   "src": "../tools/shots/tower_probe_spot_deep.png",
+   "bytes": 280165,
+   "size": {
+    "w": 1280,
+    "h": 720
+   }
+  },
+  {
+   "file": "tower_probe_spot_mid.png",
+   "src": "../tools/shots/tower_probe_spot_mid.png",
+   "bytes": 349739,
+   "size": {
+    "w": 1280,
+    "h": 720
+   }
+  },
+  {
+   "file": "tower_probe_spot_shallow.png",
+   "src": "../tools/shots/tower_probe_spot_shallow.png",
+   "bytes": 322536,
+   "size": {
+    "w": 1280,
+    "h": 720
+   }
+  },
+  {
    "file": "village.png",
    "src": "../tools/shots/village.png",
-   "bytes": 243833,
+   "bytes": 169078,
    "size": {
     "w": 1280,
     "h": 720
@@ -1189,147 +1495,305 @@ window.PREVIEW_MANIFEST = {
  ],
  "models": [
   {
+   "character": "bancho",
+   "label": "班乔",
+   "state": "daily",
+   "actions": [
+    "stand",
+    "walk"
+   ],
    "file": "bancho_daily.glb",
    "stem": "bancho_daily",
    "cat": "chars",
    "rel": "models/chars/bancho_daily.glb",
    "src": "../models/chars/bancho_daily.glb",
-   "bytes": 1277392,
+   "bytes": 836904,
    "ext": "glb"
   },
   {
+   "character": "collector",
+   "label": "催债人",
+   "state": "daily",
+   "actions": [
+    "stand",
+    "walk"
+   ],
    "file": "collector_daily.glb",
    "stem": "collector_daily",
    "cat": "chars",
    "rel": "models/chars/collector_daily.glb",
    "src": "../models/chars/collector_daily.glb",
-   "bytes": 1119140,
+   "bytes": 762264,
    "ext": "glb"
   },
   {
+   "character": "customer_a",
+   "label": "顾客甲",
+   "state": "daily",
+   "actions": [
+    "stand",
+    "walk"
+   ],
    "file": "customer_a_daily.glb",
    "stem": "customer_a_daily",
    "cat": "chars",
    "rel": "models/chars/customer_a_daily.glb",
    "src": "../models/chars/customer_a_daily.glb",
-   "bytes": 1126304,
+   "bytes": 814704,
    "ext": "glb"
   },
   {
+   "character": "customer_b",
+   "label": "顾客乙",
+   "state": "daily",
+   "actions": [
+    "stand",
+    "walk"
+   ],
    "file": "customer_b_daily.glb",
    "stem": "customer_b_daily",
    "cat": "chars",
    "rel": "models/chars/customer_b_daily.glb",
    "src": "../models/chars/customer_b_daily.glb",
-   "bytes": 1155444,
+   "bytes": 777016,
    "ext": "glb"
   },
   {
+   "character": "customer_c",
+   "label": "顾客丙",
+   "state": "daily",
+   "actions": [
+    "stand",
+    "walk"
+   ],
    "file": "customer_c_daily.glb",
    "stem": "customer_c_daily",
    "cat": "chars",
    "rel": "models/chars/customer_c_daily.glb",
    "src": "../models/chars/customer_c_daily.glb",
-   "bytes": 1154068,
+   "bytes": 806396,
    "ext": "glb"
   },
   {
+   "character": "dave",
+   "label": "戴夫",
+   "state": "chef",
+   "actions": [
+    "stand",
+    "walk"
+   ],
    "file": "dave_chef.glb",
    "stem": "dave_chef",
    "cat": "chars",
    "rel": "models/chars/dave_chef.glb",
    "src": "../models/chars/dave_chef.glb",
-   "bytes": 1121544,
+   "bytes": 745208,
    "ext": "glb"
   },
   {
+   "character": "dave",
+   "label": "戴夫",
+   "state": "chefFront",
+   "actions": [
+    "stand",
+    "walk"
+   ],
    "file": "dave_chef_front.glb",
    "stem": "dave_chef_front",
    "cat": "chars",
    "rel": "models/chars/dave_chef_front.glb",
    "src": "../models/chars/dave_chef_front.glb",
-   "bytes": 1380888,
+   "bytes": 915812,
    "ext": "glb"
   },
   {
+   "character": "dave",
+   "label": "戴夫",
+   "state": "daily",
+   "actions": [
+    "stand",
+    "walk",
+    "jump"
+   ],
    "file": "dave_daily.glb",
    "stem": "dave_daily",
    "cat": "chars",
    "rel": "models/chars/dave_daily.glb",
    "src": "../models/chars/dave_daily.glb",
-   "bytes": 1213520,
+   "bytes": 1205848,
    "ext": "glb"
   },
   {
+   "character": "dave",
+   "label": "戴夫",
+   "state": "dailyFront",
+   "actions": [
+    "stand",
+    "walk"
+   ],
    "file": "dave_daily_front.glb",
    "stem": "dave_daily_front",
    "cat": "chars",
    "rel": "models/chars/dave_daily_front.glb",
    "src": "../models/chars/dave_daily_front.glb",
-   "bytes": 1170456,
+   "bytes": 1174648,
    "ext": "glb"
   },
   {
+   "character": "dave",
+   "label": "戴夫",
+   "state": "diving",
+   "actions": [
+    "swim"
+   ],
    "file": "dave_diving.glb",
    "stem": "dave_diving",
    "cat": "chars",
    "rel": "models/chars/dave_diving.glb",
    "src": "../models/chars/dave_diving.glb",
-   "bytes": 1117612,
+   "bytes": 787860,
    "ext": "glb"
   },
   {
+   "character": "dave",
+   "label": "戴夫",
+   "state": "gear",
+   "actions": [
+    "stand",
+    "walk"
+   ],
    "file": "dave_gear.glb",
    "stem": "dave_gear",
    "cat": "chars",
    "rel": "models/chars/dave_gear.glb",
    "src": "../models/chars/dave_gear.glb",
-   "bytes": 1193368,
+   "bytes": 817300,
    "ext": "glb"
   },
   {
+   "character": "dave",
+   "label": "戴夫",
+   "state": "landFarm",
+   "actions": [
+    "stand",
+    "walk"
+   ],
+   "file": "dave_landfarm.glb",
+   "stem": "dave_landfarm",
+   "cat": "chars",
+   "rel": "models/chars/dave_landfarm.glb",
+   "src": "../models/chars/dave_landfarm.glb",
+   "bytes": 1204172,
+   "ext": "glb"
+  },
+  {
+   "character": "duff",
+   "label": "达飞",
+   "state": "daily",
+   "actions": [
+    "stand",
+    "walk"
+   ],
    "file": "duff_daily.glb",
    "stem": "duff_daily",
    "cat": "chars",
    "rel": "models/chars/duff_daily.glb",
    "src": "../models/chars/duff_daily.glb",
-   "bytes": 1209864,
+   "bytes": 854324,
    "ext": "glb"
   },
   {
+   "character": "elder",
+   "label": "村长",
+   "state": "daily",
+   "actions": [
+    "stand",
+    "walk"
+   ],
    "file": "elder_daily.glb",
    "stem": "elder_daily",
    "cat": "chars",
    "rel": "models/chars/elder_daily.glb",
    "src": "../models/chars/elder_daily.glb",
-   "bytes": 1104232,
+   "bytes": 722352,
    "ext": "glb"
   },
   {
+   "character": "ella",
+   "label": "艾拉",
+   "state": "daily",
+   "actions": [
+    "stand",
+    "walk"
+   ],
    "file": "ella_daily.glb",
    "stem": "ella_daily",
    "cat": "chars",
    "rel": "models/chars/ella_daily.glb",
    "src": "../models/chars/ella_daily.glb",
-   "bytes": 1267612,
+   "bytes": 882032,
    "ext": "glb"
   },
   {
+   "character": "gardener",
+   "label": "菜农",
+   "state": "landFarm",
+   "actions": [
+    "stand"
+   ],
+   "file": "gardener_landfarm.glb",
+   "stem": "gardener_landfarm",
+   "cat": "chars",
+   "rel": "models/chars/gardener_landfarm.glb",
+   "src": "../models/chars/gardener_landfarm.glb",
+   "bytes": 768820,
+   "ext": "glb"
+  },
+  {
+   "character": "grower",
+   "label": "稻农",
+   "state": "landFarm",
+   "actions": [
+    "stand"
+   ],
+   "file": "grower_landfarm.glb",
+   "stem": "grower_landfarm",
+   "cat": "chars",
+   "rel": "models/chars/grower_landfarm.glb",
+   "src": "../models/chars/grower_landfarm.glb",
+   "bytes": 776884,
+   "ext": "glb"
+  },
+  {
+   "character": "kobura",
+   "label": "可布拉",
+   "state": "daily",
+   "actions": [
+    "stand",
+    "walk"
+   ],
    "file": "kobura_daily.glb",
    "stem": "kobura_daily",
    "cat": "chars",
    "rel": "models/chars/kobura_daily.glb",
    "src": "../models/chars/kobura_daily.glb",
-   "bytes": 1188404,
+   "bytes": 821720,
    "ext": "glb"
   },
   {
+   "character": "smith",
+   "label": "铁匠",
+   "state": "daily",
+   "actions": [
+    "stand",
+    "walk"
+   ],
    "file": "smith_daily.glb",
    "stem": "smith_daily",
    "cat": "chars",
    "rel": "models/chars/smith_daily.glb",
    "src": "../models/chars/smith_daily.glb",
-   "bytes": 1217020,
+   "bytes": 856656,
    "ext": "glb"
   },
   {
@@ -1338,7 +1802,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "fish",
    "rel": "models/fish/angelfish.glb",
    "src": "../models/fish/angelfish.glb",
-   "bytes": 595656,
+   "bytes": 335616,
    "ext": "glb"
   },
   {
@@ -1347,7 +1811,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "fish",
    "rel": "models/fish/anglerfish.glb",
    "src": "../models/fish/anglerfish.glb",
-   "bytes": 633920,
+   "bytes": 359220,
    "ext": "glb"
   },
   {
@@ -1356,7 +1820,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "fish",
    "rel": "models/fish/bluetang.glb",
    "src": "../models/fish/bluetang.glb",
-   "bytes": 635856,
+   "bytes": 278820,
    "ext": "glb"
   },
   {
@@ -1365,7 +1829,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "fish",
    "rel": "models/fish/clownfish.glb",
    "src": "../models/fish/clownfish.glb",
-   "bytes": 596320,
+   "bytes": 335500,
    "ext": "glb"
   },
   {
@@ -1374,7 +1838,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "fish",
    "rel": "models/fish/coelacanth.glb",
    "src": "../models/fish/coelacanth.glb",
-   "bytes": 774536,
+   "bytes": 368944,
    "ext": "glb"
   },
   {
@@ -1383,7 +1847,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "fish",
    "rel": "models/fish/crab.glb",
    "src": "../models/fish/crab.glb",
-   "bytes": 1149544,
+   "bytes": 643680,
    "ext": "glb"
   },
   {
@@ -1392,7 +1856,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "fish",
    "rel": "models/fish/csv_seahorse.glb",
    "src": "../models/fish/csv_seahorse.glb",
-   "bytes": 335788,
+   "bytes": 481048,
    "ext": "glb"
   },
   {
@@ -1401,7 +1865,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "fish",
    "rel": "models/fish/dwarf_seahorse.glb",
    "src": "../models/fish/dwarf_seahorse.glb",
-   "bytes": 335808,
+   "bytes": 444544,
    "ext": "glb"
   },
   {
@@ -1410,7 +1874,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "fish",
    "rel": "models/fish/fangtooth.glb",
    "src": "../models/fish/fangtooth.glb",
-   "bytes": 617484,
+   "bytes": 244780,
    "ext": "glb"
   },
   {
@@ -1419,7 +1883,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "fish",
    "rel": "models/fish/giantaniso.glb",
    "src": "../models/fish/giantaniso.glb",
-   "bytes": 1174696,
+   "bytes": 1266852,
    "ext": "glb"
   },
   {
@@ -1428,7 +1892,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "fish",
    "rel": "models/fish/giantsquid.glb",
    "src": "../models/fish/giantsquid.glb",
-   "bytes": 878148,
+   "bytes": 388440,
    "ext": "glb"
   },
   {
@@ -1437,7 +1901,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "fish",
    "rel": "models/fish/greatwhite.glb",
    "src": "../models/fish/greatwhite.glb",
-   "bytes": 822224,
+   "bytes": 283380,
    "ext": "glb"
   },
   {
@@ -1446,7 +1910,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "fish",
    "rel": "models/fish/j_gould_seahorse.glb",
    "src": "../models/fish/j_gould_seahorse.glb",
-   "bytes": 335784,
+   "bytes": 490384,
    "ext": "glb"
   },
   {
@@ -1455,7 +1919,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "fish",
    "rel": "models/fish/jellyfish.glb",
    "src": "../models/fish/jellyfish.glb",
-   "bytes": 1003344,
+   "bytes": 562908,
    "ext": "glb"
   },
   {
@@ -1464,7 +1928,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "fish",
    "rel": "models/fish/kingcrab.glb",
    "src": "../models/fish/kingcrab.glb",
-   "bytes": 1159600,
+   "bytes": 702512,
    "ext": "glb"
   },
   {
@@ -1473,7 +1937,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "fish",
    "rel": "models/fish/lanternfish.glb",
    "src": "../models/fish/lanternfish.glb",
-   "bytes": 1263516,
+   "bytes": 330616,
    "ext": "glb"
   },
   {
@@ -1482,7 +1946,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "fish",
    "rel": "models/fish/lined_seahorse.glb",
    "src": "../models/fish/lined_seahorse.glb",
-   "bytes": 335808,
+   "bytes": 441304,
    "ext": "glb"
   },
   {
@@ -1491,7 +1955,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "fish",
    "rel": "models/fish/lobster.glb",
    "src": "../models/fish/lobster.glb",
-   "bytes": 1290580,
+   "bytes": 847360,
    "ext": "glb"
   },
   {
@@ -1500,7 +1964,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "fish",
    "rel": "models/fish/mackerel.glb",
    "src": "../models/fish/mackerel.glb",
-   "bytes": 615460,
+   "bytes": 313620,
    "ext": "glb"
   },
   {
@@ -1509,7 +1973,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "fish",
    "rel": "models/fish/megalodon.glb",
    "src": "../models/fish/megalodon.glb",
-   "bytes": 822228,
+   "bytes": 283444,
    "ext": "glb"
   },
   {
@@ -1518,7 +1982,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "fish",
    "rel": "models/fish/moray.glb",
    "src": "../models/fish/moray.glb",
-   "bytes": 645456,
+   "bytes": 426992,
    "ext": "glb"
   },
   {
@@ -1527,7 +1991,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "fish",
    "rel": "models/fish/oarfish.glb",
    "src": "../models/fish/oarfish.glb",
-   "bytes": 636896,
+   "bytes": 229192,
    "ext": "glb"
   },
   {
@@ -1536,7 +2000,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "fish",
    "rel": "models/fish/octopus.glb",
    "src": "../models/fish/octopus.glb",
-   "bytes": 877888,
+   "bytes": 443704,
    "ext": "glb"
   },
   {
@@ -1545,7 +2009,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "fish",
    "rel": "models/fish/p_seahorse.glb",
    "src": "../models/fish/p_seahorse.glb",
-   "bytes": 335812,
+   "bytes": 481128,
    "ext": "glb"
   },
   {
@@ -1554,7 +2018,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "fish",
    "rel": "models/fish/pufferfish.glb",
    "src": "../models/fish/pufferfish.glb",
-   "bytes": 624388,
+   "bytes": 391484,
    "ext": "glb"
   },
   {
@@ -1563,7 +2027,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "fish",
    "rel": "models/fish/sardine.glb",
    "src": "../models/fish/sardine.glb",
-   "bytes": 565512,
+   "bytes": 330420,
    "ext": "glb"
   },
   {
@@ -1572,7 +2036,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "fish",
    "rel": "models/fish/squid.glb",
    "src": "../models/fish/squid.glb",
-   "bytes": 778496,
+   "bytes": 362624,
    "ext": "glb"
   },
   {
@@ -1581,7 +2045,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "fish",
    "rel": "models/fish/vampiresquid.glb",
    "src": "../models/fish/vampiresquid.glb",
-   "bytes": 786760,
+   "bytes": 540964,
    "ext": "glb"
   },
   {
@@ -1590,7 +2054,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "fish",
    "rel": "models/fish/yellowtail.glb",
    "src": "../models/fish/yellowtail.glb",
-   "bytes": 619164,
+   "bytes": 313412,
    "ext": "glb"
   },
   {
@@ -1599,7 +2063,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "scene",
    "rel": "models/scene/bg_deep.glb",
    "src": "../models/scene/bg_deep.glb",
-   "bytes": 26800724,
+   "bytes": 19523944,
    "ext": "glb"
   },
   {
@@ -1608,7 +2072,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "scene",
    "rel": "models/scene/bg_mid.glb",
    "src": "../models/scene/bg_mid.glb",
-   "bytes": 15184700,
+   "bytes": 13801124,
    "ext": "glb"
   },
   {
@@ -1617,7 +2081,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "scene",
    "rel": "models/scene/bg_seafloor.glb",
    "src": "../models/scene/bg_seafloor.glb",
-   "bytes": 10236908,
+   "bytes": 6358876,
    "ext": "glb"
   },
   {
@@ -1626,7 +2090,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "scene",
    "rel": "models/scene/bg_shallow.glb",
    "src": "../models/scene/bg_shallow.glb",
-   "bytes": 17867400,
+   "bytes": 14818204,
    "ext": "glb"
   },
   {
@@ -1635,7 +2099,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "scene",
    "rel": "models/scene/bg_village.glb",
    "src": "../models/scene/bg_village.glb",
-   "bytes": 2907852,
+   "bytes": 1801148,
    "ext": "glb"
   },
   {
@@ -1644,7 +2108,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "scene",
    "rel": "models/scene/boat.glb",
    "src": "../models/scene/boat.glb",
-   "bytes": 666964,
+   "bytes": 1299364,
    "ext": "glb"
   },
   {
@@ -1653,7 +2117,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "scene",
    "rel": "models/scene/farm_backdrop_fish.glb",
    "src": "../models/scene/farm_backdrop_fish.glb",
-   "bytes": 4332428,
+   "bytes": 3656552,
    "ext": "glb"
   },
   {
@@ -1662,7 +2126,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "scene",
    "rel": "models/scene/farm_backdrop_kelp.glb",
    "src": "../models/scene/farm_backdrop_kelp.glb",
-   "bytes": 4332432,
+   "bytes": 3656552,
    "ext": "glb"
   },
   {
@@ -1671,7 +2135,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "scene",
    "rel": "models/scene/farm_bed.glb",
    "src": "../models/scene/farm_bed.glb",
-   "bytes": 963580,
+   "bytes": 864208,
    "ext": "glb"
   },
   {
@@ -1680,7 +2144,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "scene",
    "rel": "models/scene/farm_crates.glb",
    "src": "../models/scene/farm_crates.glb",
-   "bytes": 793544,
+   "bytes": 412916,
    "ext": "glb"
   },
   {
@@ -1689,7 +2153,16 @@ window.PREVIEW_MANIFEST = {
    "cat": "scene",
    "rel": "models/scene/farm_fence.glb",
    "src": "../models/scene/farm_fence.glb",
-   "bytes": 59168,
+   "bytes": 40984,
+   "ext": "glb"
+  },
+  {
+   "file": "farm_garden.glb",
+   "stem": "farm_garden",
+   "cat": "scene",
+   "rel": "models/scene/farm_garden.glb",
+   "src": "../models/scene/farm_garden.glb",
+   "bytes": 116388,
    "ext": "glb"
   },
   {
@@ -1698,7 +2171,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "scene",
    "rel": "models/scene/farm_ground.glb",
    "src": "../models/scene/farm_ground.glb",
-   "bytes": 55712,
+   "bytes": 11280,
    "ext": "glb"
   },
   {
@@ -1707,7 +2180,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "scene",
    "rel": "models/scene/farm_ground_kelp.glb",
    "src": "../models/scene/farm_ground_kelp.glb",
-   "bytes": 55712,
+   "bytes": 11280,
    "ext": "glb"
   },
   {
@@ -1716,7 +2189,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "scene",
    "rel": "models/scene/farm_hills.glb",
    "src": "../models/scene/farm_hills.glb",
-   "bytes": 47876,
+   "bytes": 260396,
    "ext": "glb"
   },
   {
@@ -1725,7 +2198,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "scene",
    "rel": "models/scene/farm_lamp.glb",
    "src": "../models/scene/farm_lamp.glb",
-   "bytes": 472096,
+   "bytes": 274532,
    "ext": "glb"
   },
   {
@@ -1734,7 +2207,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "scene",
    "rel": "models/scene/farm_pump.glb",
    "src": "../models/scene/farm_pump.glb",
-   "bytes": 772140,
+   "bytes": 607932,
    "ext": "glb"
   },
   {
@@ -1743,7 +2216,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "scene",
    "rel": "models/scene/farm_sign.glb",
    "src": "../models/scene/farm_sign.glb",
-   "bytes": 416348,
+   "bytes": 263860,
    "ext": "glb"
   },
   {
@@ -1752,7 +2225,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "scene",
    "rel": "models/scene/farm_tank_deep.glb",
    "src": "../models/scene/farm_tank_deep.glb",
-   "bytes": 2692908,
+   "bytes": 1608500,
    "ext": "glb"
   },
   {
@@ -1761,7 +2234,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "scene",
    "rel": "models/scene/farm_tank_mid.glb",
    "src": "../models/scene/farm_tank_mid.glb",
-   "bytes": 2692912,
+   "bytes": 1608504,
    "ext": "glb"
   },
   {
@@ -1770,7 +2243,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "scene",
    "rel": "models/scene/farm_tank_shallow.glb",
    "src": "../models/scene/farm_tank_shallow.glb",
-   "bytes": 2692908,
+   "bytes": 1608500,
    "ext": "glb"
   },
   {
@@ -1779,7 +2252,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "scene",
    "rel": "models/scene/hub_building_amulet.glb",
    "src": "../models/scene/hub_building_amulet.glb",
-   "bytes": 533152,
+   "bytes": 1151264,
    "ext": "glb"
   },
   {
@@ -1788,7 +2261,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "scene",
    "rel": "models/scene/hub_building_arcade.glb",
    "src": "../models/scene/hub_building_arcade.glb",
-   "bytes": 573516,
+   "bytes": 1165216,
    "ext": "glb"
   },
   {
@@ -1797,7 +2270,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "scene",
    "rel": "models/scene/hub_building_board.glb",
    "src": "../models/scene/hub_building_board.glb",
-   "bytes": 372748,
+   "bytes": 1309324,
    "ext": "glb"
   },
   {
@@ -1806,7 +2279,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "scene",
    "rel": "models/scene/hub_building_camera.glb",
    "src": "../models/scene/hub_building_camera.glb",
-   "bytes": 367716,
+   "bytes": 952992,
    "ext": "glb"
   },
   {
@@ -1815,7 +2288,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "scene",
    "rel": "models/scene/hub_building_codex.glb",
    "src": "../models/scene/hub_building_codex.glb",
-   "bytes": 385228,
+   "bytes": 1277588,
    "ext": "glb"
   },
   {
@@ -1824,7 +2297,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "scene",
    "rel": "models/scene/hub_building_dock.glb",
    "src": "../models/scene/hub_building_dock.glb",
-   "bytes": 623812,
+   "bytes": 1124004,
    "ext": "glb"
   },
   {
@@ -1833,7 +2306,16 @@ window.PREVIEW_MANIFEST = {
    "cat": "scene",
    "rel": "models/scene/hub_building_farm.glb",
    "src": "../models/scene/hub_building_farm.glb",
-   "bytes": 534424,
+   "bytes": 1441640,
+   "ext": "glb"
+  },
+  {
+   "file": "hub_building_landfarm.glb",
+   "stem": "hub_building_landfarm",
+   "cat": "scene",
+   "rel": "models/scene/hub_building_landfarm.glb",
+   "src": "../models/scene/hub_building_landfarm.glb",
+   "bytes": 1703396,
    "ext": "glb"
   },
   {
@@ -1842,7 +2324,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "scene",
    "rel": "models/scene/hub_building_material.glb",
    "src": "../models/scene/hub_building_material.glb",
-   "bytes": 697928,
+   "bytes": 1353348,
    "ext": "glb"
   },
   {
@@ -1851,7 +2333,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "scene",
    "rel": "models/scene/hub_building_restaurant.glb",
    "src": "../models/scene/hub_building_restaurant.glb",
-   "bytes": 504280,
+   "bytes": 1265304,
    "ext": "glb"
   },
   {
@@ -1860,7 +2342,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "scene",
    "rel": "models/scene/hub_building_shop.glb",
    "src": "../models/scene/hub_building_shop.glb",
-   "bytes": 385552,
+   "bytes": 1305548,
    "ext": "glb"
   },
   {
@@ -1869,7 +2351,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "scene",
    "rel": "models/scene/hub_building_sleep.glb",
    "src": "../models/scene/hub_building_sleep.glb",
-   "bytes": 385704,
+   "bytes": 1213320,
    "ext": "glb"
   },
   {
@@ -1878,7 +2360,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "scene",
    "rel": "models/scene/hub_building_village.glb",
    "src": "../models/scene/hub_building_village.glb",
-   "bytes": 481776,
+   "bytes": 1377332,
    "ext": "glb"
   },
   {
@@ -1887,7 +2369,16 @@ window.PREVIEW_MANIFEST = {
    "cat": "scene",
    "rel": "models/scene/hub_building_workshop.glb",
    "src": "../models/scene/hub_building_workshop.glb",
-   "bytes": 621544,
+   "bytes": 1135280,
+   "ext": "glb"
+  },
+  {
+   "file": "hub_cargo.glb",
+   "stem": "hub_cargo",
+   "cat": "scene",
+   "rel": "models/scene/hub_cargo.glb",
+   "src": "../models/scene/hub_cargo.glb",
+   "bytes": 146448,
    "ext": "glb"
   },
   {
@@ -1896,7 +2387,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "scene",
    "rel": "models/scene/hub_entrance.glb",
    "src": "../models/scene/hub_entrance.glb",
-   "bytes": 576240,
+   "bytes": 328944,
    "ext": "glb"
   },
   {
@@ -1905,7 +2396,16 @@ window.PREVIEW_MANIFEST = {
    "cat": "scene",
    "rel": "models/scene/hub_ferry.glb",
    "src": "../models/scene/hub_ferry.glb",
-   "bytes": 307372,
+   "bytes": 231284,
+   "ext": "glb"
+  },
+  {
+   "file": "hub_lighthouse.glb",
+   "stem": "hub_lighthouse",
+   "cat": "scene",
+   "rel": "models/scene/hub_lighthouse.glb",
+   "src": "../models/scene/hub_lighthouse.glb",
+   "bytes": 265356,
    "ext": "glb"
   },
   {
@@ -1914,7 +2414,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "scene",
    "rel": "models/scene/reef_anchor.glb",
    "src": "../models/scene/reef_anchor.glb",
-   "bytes": 130820,
+   "bytes": 270020,
    "ext": "glb"
   },
   {
@@ -1923,7 +2423,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "scene",
    "rel": "models/scene/reef_anemone.glb",
    "src": "../models/scene/reef_anemone.glb",
-   "bytes": 494516,
+   "bytes": 227548,
    "ext": "glb"
   },
   {
@@ -1932,7 +2432,43 @@ window.PREVIEW_MANIFEST = {
    "cat": "scene",
    "rel": "models/scene/reef_arch.glb",
    "src": "../models/scene/reef_arch.glb",
-   "bytes": 218364,
+   "bytes": 209248,
+   "ext": "glb"
+  },
+  {
+   "file": "reef_bloom_0.glb",
+   "stem": "reef_bloom_0",
+   "cat": "scene",
+   "rel": "models/scene/reef_bloom_0.glb",
+   "src": "../models/scene/reef_bloom_0.glb",
+   "bytes": 155148,
+   "ext": "glb"
+  },
+  {
+   "file": "reef_bloom_1.glb",
+   "stem": "reef_bloom_1",
+   "cat": "scene",
+   "rel": "models/scene/reef_bloom_1.glb",
+   "src": "../models/scene/reef_bloom_1.glb",
+   "bytes": 199000,
+   "ext": "glb"
+  },
+  {
+   "file": "reef_bloom_2.glb",
+   "stem": "reef_bloom_2",
+   "cat": "scene",
+   "rel": "models/scene/reef_bloom_2.glb",
+   "src": "../models/scene/reef_bloom_2.glb",
+   "bytes": 65332,
+   "ext": "glb"
+  },
+  {
+   "file": "reef_bloom_3.glb",
+   "stem": "reef_bloom_3",
+   "cat": "scene",
+   "rel": "models/scene/reef_bloom_3.glb",
+   "src": "../models/scene/reef_bloom_3.glb",
+   "bytes": 155148,
    "ext": "glb"
   },
   {
@@ -1941,7 +2477,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "scene",
    "rel": "models/scene/reef_boulder.glb",
    "src": "../models/scene/reef_boulder.glb",
-   "bytes": 161608,
+   "bytes": 55988,
    "ext": "glb"
   },
   {
@@ -1950,7 +2486,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "scene",
    "rel": "models/scene/reef_brain.glb",
    "src": "../models/scene/reef_brain.glb",
-   "bytes": 157064,
+   "bytes": 374144,
    "ext": "glb"
   },
   {
@@ -1959,7 +2495,16 @@ window.PREVIEW_MANIFEST = {
    "cat": "scene",
    "rel": "models/scene/reef_broadleaf.glb",
    "src": "../models/scene/reef_broadleaf.glb",
-   "bytes": 174008,
+   "bytes": 115244,
+   "ext": "glb"
+  },
+  {
+   "file": "reef_buoy.glb",
+   "stem": "reef_buoy",
+   "cat": "scene",
+   "rel": "models/scene/reef_buoy.glb",
+   "src": "../models/scene/reef_buoy.glb",
+   "bytes": 72984,
    "ext": "glb"
   },
   {
@@ -1968,7 +2513,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "scene",
    "rel": "models/scene/reef_conch.glb",
    "src": "../models/scene/reef_conch.glb",
-   "bytes": 160044,
+   "bytes": 280504,
    "ext": "glb"
   },
   {
@@ -1977,7 +2522,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "scene",
    "rel": "models/scene/reef_dune.glb",
    "src": "../models/scene/reef_dune.glb",
-   "bytes": 85064,
+   "bytes": 75840,
    "ext": "glb"
   },
   {
@@ -1986,7 +2531,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "scene",
    "rel": "models/scene/reef_fan.glb",
    "src": "../models/scene/reef_fan.glb",
-   "bytes": 243640,
+   "bytes": 381820,
    "ext": "glb"
   },
   {
@@ -1995,7 +2540,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "scene",
    "rel": "models/scene/reef_glowalgae.glb",
    "src": "../models/scene/reef_glowalgae.glb",
-   "bytes": 702420,
+   "bytes": 307772,
    "ext": "glb"
   },
   {
@@ -2004,7 +2549,16 @@ window.PREVIEW_MANIFEST = {
    "cat": "scene",
    "rel": "models/scene/reef_glowcoral.glb",
    "src": "../models/scene/reef_glowcoral.glb",
-   "bytes": 805308,
+   "bytes": 304824,
+   "ext": "glb"
+  },
+  {
+   "file": "reef_grotto.glb",
+   "stem": "reef_grotto",
+   "cat": "scene",
+   "rel": "models/scene/reef_grotto.glb",
+   "src": "../models/scene/reef_grotto.glb",
+   "bytes": 206840,
    "ext": "glb"
   },
   {
@@ -2013,7 +2567,61 @@ window.PREVIEW_MANIFEST = {
    "cat": "scene",
    "rel": "models/scene/reef_kelp.glb",
    "src": "../models/scene/reef_kelp.glb",
-   "bytes": 542188,
+   "bytes": 287808,
+   "ext": "glb"
+  },
+  {
+   "file": "reef_plates_0.glb",
+   "stem": "reef_plates_0",
+   "cat": "scene",
+   "rel": "models/scene/reef_plates_0.glb",
+   "src": "../models/scene/reef_plates_0.glb",
+   "bytes": 141920,
+   "ext": "glb"
+  },
+  {
+   "file": "reef_plates_1.glb",
+   "stem": "reef_plates_1",
+   "cat": "scene",
+   "rel": "models/scene/reef_plates_1.glb",
+   "src": "../models/scene/reef_plates_1.glb",
+   "bytes": 141924,
+   "ext": "glb"
+  },
+  {
+   "file": "reef_plates_2.glb",
+   "stem": "reef_plates_2",
+   "cat": "scene",
+   "rel": "models/scene/reef_plates_2.glb",
+   "src": "../models/scene/reef_plates_2.glb",
+   "bytes": 141924,
+   "ext": "glb"
+  },
+  {
+   "file": "reef_ridge_0.glb",
+   "stem": "reef_ridge_0",
+   "cat": "scene",
+   "rel": "models/scene/reef_ridge_0.glb",
+   "src": "../models/scene/reef_ridge_0.glb",
+   "bytes": 323644,
+   "ext": "glb"
+  },
+  {
+   "file": "reef_ridge_1.glb",
+   "stem": "reef_ridge_1",
+   "cat": "scene",
+   "rel": "models/scene/reef_ridge_1.glb",
+   "src": "../models/scene/reef_ridge_1.glb",
+   "bytes": 329140,
+   "ext": "glb"
+  },
+  {
+   "file": "reef_ridge_2.glb",
+   "stem": "reef_ridge_2",
+   "cat": "scene",
+   "rel": "models/scene/reef_ridge_2.glb",
+   "src": "../models/scene/reef_ridge_2.glb",
+   "bytes": 374084,
    "ext": "glb"
   },
   {
@@ -2022,7 +2630,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "scene",
    "rel": "models/scene/reef_rock0.glb",
    "src": "../models/scene/reef_rock0.glb",
-   "bytes": 206080,
+   "bytes": 79332,
    "ext": "glb"
   },
   {
@@ -2031,7 +2639,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "scene",
    "rel": "models/scene/reef_rock1.glb",
    "src": "../models/scene/reef_rock1.glb",
-   "bytes": 35988,
+   "bytes": 35996,
    "ext": "glb"
   },
   {
@@ -2040,7 +2648,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "scene",
    "rel": "models/scene/reef_rock2.glb",
    "src": "../models/scene/reef_rock2.glb",
-   "bytes": 118908,
+   "bytes": 88096,
    "ext": "glb"
   },
   {
@@ -2049,7 +2657,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "scene",
    "rel": "models/scene/reef_scallop.glb",
    "src": "../models/scene/reef_scallop.glb",
-   "bytes": 209188,
+   "bytes": 60240,
    "ext": "glb"
   },
   {
@@ -2058,7 +2666,52 @@ window.PREVIEW_MANIFEST = {
    "cat": "scene",
    "rel": "models/scene/reef_seagrass.glb",
    "src": "../models/scene/reef_seagrass.glb",
-   "bytes": 203336,
+   "bytes": 102540,
+   "ext": "glb"
+  },
+  {
+   "file": "reef_shelf_0.glb",
+   "stem": "reef_shelf_0",
+   "cat": "scene",
+   "rel": "models/scene/reef_shelf_0.glb",
+   "src": "../models/scene/reef_shelf_0.glb",
+   "bytes": 297704,
+   "ext": "glb"
+  },
+  {
+   "file": "reef_shelf_1.glb",
+   "stem": "reef_shelf_1",
+   "cat": "scene",
+   "rel": "models/scene/reef_shelf_1.glb",
+   "src": "../models/scene/reef_shelf_1.glb",
+   "bytes": 293940,
+   "ext": "glb"
+  },
+  {
+   "file": "reef_shelf_2.glb",
+   "stem": "reef_shelf_2",
+   "cat": "scene",
+   "rel": "models/scene/reef_shelf_2.glb",
+   "src": "../models/scene/reef_shelf_2.glb",
+   "bytes": 309264,
+   "ext": "glb"
+  },
+  {
+   "file": "reef_shelf_3.glb",
+   "stem": "reef_shelf_3",
+   "cat": "scene",
+   "rel": "models/scene/reef_shelf_3.glb",
+   "src": "../models/scene/reef_shelf_3.glb",
+   "bytes": 285072,
+   "ext": "glb"
+  },
+  {
+   "file": "reef_shelf_4.glb",
+   "stem": "reef_shelf_4",
+   "cat": "scene",
+   "rel": "models/scene/reef_shelf_4.glb",
+   "src": "../models/scene/reef_shelf_4.glb",
+   "bytes": 287768,
    "ext": "glb"
   },
   {
@@ -2067,7 +2720,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "scene",
    "rel": "models/scene/reef_slope_column.glb",
    "src": "../models/scene/reef_slope_column.glb",
-   "bytes": 76576,
+   "bytes": 111552,
    "ext": "glb"
   },
   {
@@ -2076,7 +2729,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "scene",
    "rel": "models/scene/reef_slope_far.glb",
    "src": "../models/scene/reef_slope_far.glb",
-   "bytes": 223668,
+   "bytes": 244960,
    "ext": "glb"
   },
   {
@@ -2085,7 +2738,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "scene",
    "rel": "models/scene/reef_slope_foreground.glb",
    "src": "../models/scene/reef_slope_foreground.glb",
-   "bytes": 74384,
+   "bytes": 74388,
    "ext": "glb"
   },
   {
@@ -2094,7 +2747,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "scene",
    "rel": "models/scene/reef_slope_mid.glb",
    "src": "../models/scene/reef_slope_mid.glb",
-   "bytes": 287500,
+   "bytes": 308808,
    "ext": "glb"
   },
   {
@@ -2103,7 +2756,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "scene",
    "rel": "models/scene/reef_slope_rock.glb",
    "src": "../models/scene/reef_slope_rock.glb",
-   "bytes": 219860,
+   "bytes": 241136,
    "ext": "glb"
   },
   {
@@ -2112,7 +2765,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "scene",
    "rel": "models/scene/reef_slope_surface.glb",
    "src": "../models/scene/reef_slope_surface.glb",
-   "bytes": 891144,
+   "bytes": 781016,
    "ext": "glb"
   },
   {
@@ -2121,7 +2774,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "scene",
    "rel": "models/scene/reef_slope_terrace.glb",
    "src": "../models/scene/reef_slope_terrace.glb",
-   "bytes": 380172,
+   "bytes": 380176,
    "ext": "glb"
   },
   {
@@ -2130,7 +2783,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "scene",
    "rel": "models/scene/reef_staghorn.glb",
    "src": "../models/scene/reef_staghorn.glb",
-   "bytes": 540796,
+   "bytes": 261716,
    "ext": "glb"
   },
   {
@@ -2139,7 +2792,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "scene",
    "rel": "models/scene/reef_starfish.glb",
    "src": "../models/scene/reef_starfish.glb",
-   "bytes": 603444,
+   "bytes": 265472,
    "ext": "glb"
   },
   {
@@ -2148,7 +2801,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "scene",
    "rel": "models/scene/reef_statue.glb",
    "src": "../models/scene/reef_statue.glb",
-   "bytes": 342356,
+   "bytes": 368984,
    "ext": "glb"
   },
   {
@@ -2157,7 +2810,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "scene",
    "rel": "models/scene/reef_table.glb",
    "src": "../models/scene/reef_table.glb",
-   "bytes": 433656,
+   "bytes": 165656,
    "ext": "glb"
   },
   {
@@ -2166,7 +2819,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "scene",
    "rel": "models/scene/reef_tubesponge.glb",
    "src": "../models/scene/reef_tubesponge.glb",
-   "bytes": 230260,
+   "bytes": 446364,
    "ext": "glb"
   },
   {
@@ -2175,7 +2828,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "scene",
    "rel": "models/scene/reef_tubeworms.glb",
    "src": "../models/scene/reef_tubeworms.glb",
-   "bytes": 1938496,
+   "bytes": 797740,
    "ext": "glb"
   },
   {
@@ -2184,7 +2837,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "scene",
    "rel": "models/scene/reef_vent.glb",
    "src": "../models/scene/reef_vent.glb",
-   "bytes": 510276,
+   "bytes": 545804,
    "ext": "glb"
   },
   {
@@ -2193,7 +2846,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "scene",
    "rel": "models/scene/reef_whale.glb",
    "src": "../models/scene/reef_whale.glb",
-   "bytes": 292864,
+   "bytes": 606132,
    "ext": "glb"
   },
   {
@@ -2202,7 +2855,16 @@ window.PREVIEW_MANIFEST = {
    "cat": "scene",
    "rel": "models/scene/reef_wreck.glb",
    "src": "../models/scene/reef_wreck.glb",
-   "bytes": 301708,
+   "bytes": 616296,
+   "ext": "glb"
+  },
+  {
+   "file": "rest_beach.glb",
+   "stem": "rest_beach",
+   "cat": "scene",
+   "rel": "models/scene/rest_beach.glb",
+   "src": "../models/scene/rest_beach.glb",
+   "bytes": 1629448,
    "ext": "glb"
   },
   {
@@ -2220,7 +2882,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "scene",
    "rel": "models/scene/rest_clouds.glb",
    "src": "../models/scene/rest_clouds.glb",
-   "bytes": 3013052,
+   "bytes": 1785800,
    "ext": "glb"
   },
   {
@@ -2229,7 +2891,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "scene",
    "rel": "models/scene/rest_counter.glb",
    "src": "../models/scene/rest_counter.glb",
-   "bytes": 33784,
+   "bytes": 482696,
    "ext": "glb"
   },
   {
@@ -2238,7 +2900,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "scene",
    "rel": "models/scene/rest_fan.glb",
    "src": "../models/scene/rest_fan.glb",
-   "bytes": 43184,
+   "bytes": 88676,
    "ext": "glb"
   },
   {
@@ -2247,7 +2909,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "scene",
    "rel": "models/scene/rest_fish_picture.glb",
    "src": "../models/scene/rest_fish_picture.glb",
-   "bytes": 89276,
+   "bytes": 174892,
    "ext": "glb"
   },
   {
@@ -2256,7 +2918,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "scene",
    "rel": "models/scene/rest_fish_tank.glb",
    "src": "../models/scene/rest_fish_tank.glb",
-   "bytes": 236020,
+   "bytes": 518896,
    "ext": "glb"
   },
   {
@@ -2274,7 +2936,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "scene",
    "rel": "models/scene/rest_lantern_day.glb",
    "src": "../models/scene/rest_lantern_day.glb",
-   "bytes": 86692,
+   "bytes": 133856,
    "ext": "glb"
   },
   {
@@ -2283,7 +2945,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "scene",
    "rel": "models/scene/rest_lantern_night.glb",
    "src": "../models/scene/rest_lantern_night.glb",
-   "bytes": 86676,
+   "bytes": 133856,
    "ext": "glb"
   },
   {
@@ -2292,7 +2954,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "scene",
    "rel": "models/scene/rest_menu_board.glb",
    "src": "../models/scene/rest_menu_board.glb",
-   "bytes": 28896,
+   "bytes": 52088,
    "ext": "glb"
   },
   {
@@ -2301,7 +2963,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "scene",
    "rel": "models/scene/rest_moon.glb",
    "src": "../models/scene/rest_moon.glb",
-   "bytes": 134704,
+   "bytes": 68016,
    "ext": "glb"
   },
   {
@@ -2310,7 +2972,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "scene",
    "rel": "models/scene/rest_plant.glb",
    "src": "../models/scene/rest_plant.glb",
-   "bytes": 77024,
+   "bytes": 211460,
    "ext": "glb"
   },
   {
@@ -2319,7 +2981,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "scene",
    "rel": "models/scene/rest_prep_station.glb",
    "src": "../models/scene/rest_prep_station.glb",
-   "bytes": 217328,
+   "bytes": 157208,
    "ext": "glb"
   },
   {
@@ -2328,7 +2990,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "scene",
    "rel": "models/scene/rest_sea.glb",
    "src": "../models/scene/rest_sea.glb",
-   "bytes": 460456,
+   "bytes": 122436,
    "ext": "glb"
   },
   {
@@ -2337,7 +2999,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "scene",
    "rel": "models/scene/rest_sea_glint.glb",
    "src": "../models/scene/rest_sea_glint.glb",
-   "bytes": 323556,
+   "bytes": 262880,
    "ext": "glb"
   },
   {
@@ -2346,16 +3008,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "scene",
    "rel": "models/scene/rest_shelf.glb",
    "src": "../models/scene/rest_shelf.glb",
-   "bytes": 84048,
-   "ext": "glb"
-  },
-  {
-   "file": "rest_skirting.glb",
-   "stem": "rest_skirting",
-   "cat": "scene",
-   "rel": "models/scene/rest_skirting.glb",
-   "src": "../models/scene/rest_skirting.glb",
-   "bytes": 11548,
+   "bytes": 191716,
    "ext": "glb"
   },
   {
@@ -2364,7 +3017,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "scene",
    "rel": "models/scene/rest_sky.glb",
    "src": "../models/scene/rest_sky.glb",
-   "bytes": 4236,
+   "bytes": 1564,
    "ext": "glb"
   },
   {
@@ -2373,7 +3026,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "scene",
    "rel": "models/scene/rest_stars.glb",
    "src": "../models/scene/rest_stars.glb",
-   "bytes": 698148,
+   "bytes": 148876,
    "ext": "glb"
   },
   {
@@ -2382,7 +3035,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "scene",
    "rel": "models/scene/rest_stool.glb",
    "src": "../models/scene/rest_stool.glb",
-   "bytes": 50676,
+   "bytes": 82148,
    "ext": "glb"
   },
   {
@@ -2391,7 +3044,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "scene",
    "rel": "models/scene/rest_sun.glb",
    "src": "../models/scene/rest_sun.glb",
-   "bytes": 54196,
+   "bytes": 44272,
    "ext": "glb"
   },
   {
@@ -2400,7 +3053,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "scene",
    "rel": "models/scene/rest_tableware.glb",
    "src": "../models/scene/rest_tableware.glb",
-   "bytes": 234408,
+   "bytes": 479964,
    "ext": "glb"
   },
   {
@@ -2409,25 +3062,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "scene",
    "rel": "models/scene/rest_tea_set.glb",
    "src": "../models/scene/rest_tea_set.glb",
-   "bytes": 149388,
-   "ext": "glb"
-  },
-  {
-   "file": "rest_wall.glb",
-   "stem": "rest_wall",
-   "cat": "scene",
-   "rel": "models/scene/rest_wall.glb",
-   "src": "../models/scene/rest_wall.glb",
-   "bytes": 139952,
-   "ext": "glb"
-  },
-  {
-   "file": "rest_window_frame.glb",
-   "stem": "rest_window_frame",
-   "cat": "scene",
-   "rel": "models/scene/rest_window_frame.glb",
-   "src": "../models/scene/rest_window_frame.glb",
-   "bytes": 24020,
+   "bytes": 141916,
    "ext": "glb"
   },
   {
@@ -2436,7 +3071,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "scene",
    "rel": "models/scene/restaurant_day.glb",
    "src": "../models/scene/restaurant_day.glb",
-   "bytes": 6002888,
+   "bytes": 7780384,
    "ext": "glb"
   },
   {
@@ -2445,7 +3080,16 @@ window.PREVIEW_MANIFEST = {
    "cat": "scene",
    "rel": "models/scene/restaurant_night.glb",
    "src": "../models/scene/restaurant_night.glb",
-   "bytes": 6781820,
+   "bytes": 7867824,
+   "ext": "glb"
+  },
+  {
+   "file": "restaurant_veranda.glb",
+   "stem": "restaurant_veranda",
+   "cat": "scene",
+   "rel": "models/scene/restaurant_veranda.glb",
+   "src": "../models/scene/restaurant_veranda.glb",
+   "bytes": 3796316,
    "ext": "glb"
   },
   {
@@ -2454,7 +3098,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "scene",
    "rel": "models/scene/village_arcade.glb",
    "src": "../models/scene/village_arcade.glb",
-   "bytes": 1517912,
+   "bytes": 736424,
    "ext": "glb"
   },
   {
@@ -2463,7 +3107,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "scene",
    "rel": "models/scene/village_gate.glb",
    "src": "../models/scene/village_gate.glb",
-   "bytes": 490360,
+   "bytes": 356232,
    "ext": "glb"
   },
   {
@@ -2472,7 +3116,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "scene",
    "rel": "models/scene/village_ground.glb",
    "src": "../models/scene/village_ground.glb",
-   "bytes": 742548,
+   "bytes": 508956,
    "ext": "glb"
   },
   {
@@ -2481,7 +3125,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "scene",
    "rel": "models/scene/village_hut_elder.glb",
    "src": "../models/scene/village_hut_elder.glb",
-   "bytes": 515180,
+   "bytes": 621396,
    "ext": "glb"
   },
   {
@@ -2490,7 +3134,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "scene",
    "rel": "models/scene/village_hut_house.glb",
    "src": "../models/scene/village_hut_house.glb",
-   "bytes": 325996,
+   "bytes": 665392,
    "ext": "glb"
   },
   {
@@ -2499,7 +3143,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "scene",
    "rel": "models/scene/village_hut_house2.glb",
    "src": "../models/scene/village_hut_house2.glb",
-   "bytes": 354060,
+   "bytes": 522116,
    "ext": "glb"
   },
   {
@@ -2508,7 +3152,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "scene",
    "rel": "models/scene/village_hut_kobura.glb",
    "src": "../models/scene/village_hut_kobura.glb",
-   "bytes": 854104,
+   "bytes": 909376,
    "ext": "glb"
   },
   {
@@ -2517,7 +3161,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "scene",
    "rel": "models/scene/village_hut_smith.glb",
    "src": "../models/scene/village_hut_smith.glb",
-   "bytes": 693564,
+   "bytes": 690144,
    "ext": "glb"
   },
   {
@@ -2526,7 +3170,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "scene",
    "rel": "models/scene/village_lantern_post.glb",
    "src": "../models/scene/village_lantern_post.glb",
-   "bytes": 314936,
+   "bytes": 253768,
    "ext": "glb"
   },
   {
@@ -2535,7 +3179,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "scene",
    "rel": "models/scene/village_lantern_stone.glb",
    "src": "../models/scene/village_lantern_stone.glb",
-   "bytes": 254804,
+   "bytes": 204844,
    "ext": "glb"
   },
   {
@@ -2544,7 +3188,16 @@ window.PREVIEW_MANIFEST = {
    "cat": "scene",
    "rel": "models/scene/village_lantern_string.glb",
    "src": "../models/scene/village_lantern_string.glb",
-   "bytes": 879504,
+   "bytes": 702992,
+   "ext": "glb"
+  },
+  {
+   "file": "village_palace.glb",
+   "stem": "village_palace",
+   "cat": "scene",
+   "rel": "models/scene/village_palace.glb",
+   "src": "../models/scene/village_palace.glb",
+   "bytes": 1683116,
    "ext": "glb"
   },
   {
@@ -2553,7 +3206,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "scene",
    "rel": "models/scene/village_prop_barrel.glb",
    "src": "../models/scene/village_prop_barrel.glb",
-   "bytes": 81984,
+   "bytes": 140304,
    "ext": "glb"
   },
   {
@@ -2562,7 +3215,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "scene",
    "rel": "models/scene/village_prop_clam.glb",
    "src": "../models/scene/village_prop_clam.glb",
-   "bytes": 189144,
+   "bytes": 154240,
    "ext": "glb"
   },
   {
@@ -2571,7 +3224,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "scene",
    "rel": "models/scene/village_prop_coral.glb",
    "src": "../models/scene/village_prop_coral.glb",
-   "bytes": 329348,
+   "bytes": 320316,
    "ext": "glb"
   },
   {
@@ -2580,7 +3233,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "scene",
    "rel": "models/scene/village_prop_crates.glb",
    "src": "../models/scene/village_prop_crates.glb",
-   "bytes": 360976,
+   "bytes": 349168,
    "ext": "glb"
   },
   {
@@ -2589,7 +3242,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "scene",
    "rel": "models/scene/village_prop_kelp.glb",
    "src": "../models/scene/village_prop_kelp.glb",
-   "bytes": 106388,
+   "bytes": 78732,
    "ext": "glb"
   },
   {
@@ -2598,7 +3251,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "scene",
    "rel": "models/scene/village_prop_rocks.glb",
    "src": "../models/scene/village_prop_rocks.glb",
-   "bytes": 204912,
+   "bytes": 127044,
    "ext": "glb"
   },
   {
@@ -2607,7 +3260,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "scene",
    "rel": "models/scene/village_sign.glb",
    "src": "../models/scene/village_sign.glb",
-   "bytes": 636908,
+   "bytes": 312600,
    "ext": "glb"
   },
   {
@@ -2616,7 +3269,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "ui",
    "rel": "models/ui/crop_coral.glb",
    "src": "../models/ui/crop_coral.glb",
-   "bytes": 1474784,
+   "bytes": 530716,
    "ext": "glb"
   },
   {
@@ -2625,7 +3278,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "ui",
    "rel": "models/ui/crop_kelp.glb",
    "src": "../models/ui/crop_kelp.glb",
-   "bytes": 146204,
+   "bytes": 117196,
    "ext": "glb"
   },
   {
@@ -2634,7 +3287,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "ui",
    "rel": "models/ui/crop_kelp2.glb",
    "src": "../models/ui/crop_kelp2.glb",
-   "bytes": 115624,
+   "bytes": 101128,
    "ext": "glb"
   },
   {
@@ -2643,7 +3296,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "ui",
    "rel": "models/ui/crop_seagrape.glb",
    "src": "../models/ui/crop_seagrape.glb",
-   "bytes": 1331740,
+   "bytes": 533508,
    "ext": "glb"
   },
   {
@@ -2652,7 +3305,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "ui",
    "rel": "models/ui/icon_amulet.glb",
    "src": "../models/ui/icon_amulet.glb",
-   "bytes": 105836,
+   "bytes": 153724,
    "ext": "glb"
   },
   {
@@ -2661,7 +3314,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "ui",
    "rel": "models/ui/icon_boat.glb",
    "src": "../models/ui/icon_boat.glb",
-   "bytes": 61528,
+   "bytes": 180156,
    "ext": "glb"
   },
   {
@@ -2670,7 +3323,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "ui",
    "rel": "models/ui/icon_book.glb",
    "src": "../models/ui/icon_book.glb",
-   "bytes": 19704,
+   "bytes": 196276,
    "ext": "glb"
   },
   {
@@ -2679,7 +3332,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "ui",
    "rel": "models/ui/icon_boss.glb",
    "src": "../models/ui/icon_boss.glb",
-   "bytes": 148064,
+   "bytes": 198524,
    "ext": "glb"
   },
   {
@@ -2688,7 +3341,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "ui",
    "rel": "models/ui/icon_bubble.glb",
    "src": "../models/ui/icon_bubble.glb",
-   "bytes": 246436,
+   "bytes": 172264,
    "ext": "glb"
   },
   {
@@ -2697,7 +3350,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "ui",
    "rel": "models/ui/icon_camera.glb",
    "src": "../models/ui/icon_camera.glb",
-   "bytes": 60276,
+   "bytes": 159552,
    "ext": "glb"
   },
   {
@@ -2706,7 +3359,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "ui",
    "rel": "models/ui/icon_chest.glb",
    "src": "../models/ui/icon_chest.glb",
-   "bytes": 74240,
+   "bytes": 220620,
    "ext": "glb"
   },
   {
@@ -2715,7 +3368,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "ui",
    "rel": "models/ui/icon_crop.glb",
    "src": "../models/ui/icon_crop.glb",
-   "bytes": 226580,
+   "bytes": 328608,
    "ext": "glb"
   },
   {
@@ -2724,7 +3377,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "ui",
    "rel": "models/ui/icon_debt.glb",
    "src": "../models/ui/icon_debt.glb",
-   "bytes": 21160,
+   "bytes": 41924,
    "ext": "glb"
   },
   {
@@ -2733,7 +3386,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "ui",
    "rel": "models/ui/icon_drone.glb",
    "src": "../models/ui/icon_drone.glb",
-   "bytes": 160184,
+   "bytes": 143956,
    "ext": "glb"
   },
   {
@@ -2742,7 +3395,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "ui",
    "rel": "models/ui/icon_fins.glb",
    "src": "../models/ui/icon_fins.glb",
-   "bytes": 290436,
+   "bytes": 232828,
    "ext": "glb"
   },
   {
@@ -2751,7 +3404,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "ui",
    "rel": "models/ui/icon_grenade.glb",
    "src": "../models/ui/icon_grenade.glb",
-   "bytes": 139448,
+   "bytes": 110592,
    "ext": "glb"
   },
   {
@@ -2760,7 +3413,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "ui",
    "rel": "models/ui/icon_harpoon.glb",
    "src": "../models/ui/icon_harpoon.glb",
-   "bytes": 73040,
+   "bytes": 58548,
    "ext": "glb"
   },
   {
@@ -2769,7 +3422,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "ui",
    "rel": "models/ui/icon_heart.glb",
    "src": "../models/ui/icon_heart.glb",
-   "bytes": 103912,
+   "bytes": 89420,
    "ext": "glb"
   },
   {
@@ -2778,7 +3431,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "ui",
    "rel": "models/ui/icon_key.glb",
    "src": "../models/ui/icon_key.glb",
-   "bytes": 53224,
+   "bytes": 100996,
    "ext": "glb"
   },
   {
@@ -2787,7 +3440,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "ui",
    "rel": "models/ui/icon_knife.glb",
    "src": "../models/ui/icon_knife.glb",
-   "bytes": 89620,
+   "bytes": 89624,
    "ext": "glb"
   },
   {
@@ -2796,7 +3449,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "ui",
    "rel": "models/ui/icon_light.glb",
    "src": "../models/ui/icon_light.glb",
-   "bytes": 64644,
+   "bytes": 120596,
    "ext": "glb"
   },
   {
@@ -2805,7 +3458,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "ui",
    "rel": "models/ui/icon_material.glb",
    "src": "../models/ui/icon_material.glb",
-   "bytes": 113968,
+   "bytes": 35364,
    "ext": "glb"
   },
   {
@@ -2814,7 +3467,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "ui",
    "rel": "models/ui/icon_mini.glb",
    "src": "../models/ui/icon_mini.glb",
-   "bytes": 122180,
+   "bytes": 83356,
    "ext": "glb"
   },
   {
@@ -2823,7 +3476,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "ui",
    "rel": "models/ui/icon_money.glb",
    "src": "../models/ui/icon_money.glb",
-   "bytes": 127464,
+   "bytes": 127772,
    "ext": "glb"
   },
   {
@@ -2832,7 +3485,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "ui",
    "rel": "models/ui/icon_netgun.glb",
    "src": "../models/ui/icon_netgun.glb",
-   "bytes": 134832,
+   "bytes": 120492,
    "ext": "glb"
   },
   {
@@ -2841,7 +3494,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "ui",
    "rel": "models/ui/icon_oxygen.glb",
    "src": "../models/ui/icon_oxygen.glb",
-   "bytes": 155704,
+   "bytes": 163920,
    "ext": "glb"
   },
   {
@@ -2850,7 +3503,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "ui",
    "rel": "models/ui/icon_restaurant.glb",
    "src": "../models/ui/icon_restaurant.glb",
-   "bytes": 89728,
+   "bytes": 75484,
    "ext": "glb"
   },
   {
@@ -2859,7 +3512,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "ui",
    "rel": "models/ui/icon_rifle.glb",
    "src": "../models/ui/icon_rifle.glb",
-   "bytes": 91980,
+   "bytes": 92136,
    "ext": "glb"
   },
   {
@@ -2868,7 +3521,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "ui",
    "rel": "models/ui/icon_rocket.glb",
    "src": "../models/ui/icon_rocket.glb",
-   "bytes": 298092,
+   "bytes": 213916,
    "ext": "glb"
   },
   {
@@ -2877,7 +3530,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "ui",
    "rel": "models/ui/icon_shop.glb",
    "src": "../models/ui/icon_shop.glb",
-   "bytes": 26524,
+   "bytes": 262504,
    "ext": "glb"
   },
   {
@@ -2886,7 +3539,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "ui",
    "rel": "models/ui/icon_shotgun.glb",
    "src": "../models/ui/icon_shotgun.glb",
-   "bytes": 95712,
+   "bytes": 95868,
    "ext": "glb"
   },
   {
@@ -2895,7 +3548,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "ui",
    "rel": "models/ui/icon_sleepdart.glb",
    "src": "../models/ui/icon_sleepdart.glb",
-   "bytes": 77912,
+   "bytes": 78072,
    "ext": "glb"
   },
   {
@@ -2904,7 +3557,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "ui",
    "rel": "models/ui/icon_sniper.glb",
    "src": "../models/ui/icon_sniper.glb",
-   "bytes": 106296,
+   "bytes": 106456,
    "ext": "glb"
   },
   {
@@ -2913,7 +3566,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "ui",
    "rel": "models/ui/icon_star.glb",
    "src": "../models/ui/icon_star.glb",
-   "bytes": 52500,
+   "bytes": 38004,
    "ext": "glb"
   },
   {
@@ -2922,7 +3575,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "ui",
    "rel": "models/ui/icon_sub.glb",
    "src": "../models/ui/icon_sub.glb",
-   "bytes": 170968,
+   "bytes": 198288,
    "ext": "glb"
   },
   {
@@ -2931,7 +3584,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "ui",
    "rel": "models/ui/icon_tank.glb",
    "src": "../models/ui/icon_tank.glb",
-   "bytes": 96280,
+   "bytes": 125736,
    "ext": "glb"
   },
   {
@@ -2940,7 +3593,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "ui",
    "rel": "models/ui/icon_timer.glb",
    "src": "../models/ui/icon_timer.glb",
-   "bytes": 91980,
+   "bytes": 70396,
    "ext": "glb"
   },
   {
@@ -2949,7 +3602,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "ui",
    "rel": "models/ui/sushi_deluxe.glb",
    "src": "../models/ui/sushi_deluxe.glb",
-   "bytes": 344832,
+   "bytes": 382448,
    "ext": "glb"
   },
   {
@@ -2958,7 +3611,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "ui",
    "rel": "models/ui/sushi_maki.glb",
    "src": "../models/ui/sushi_maki.glb",
-   "bytes": 166624,
+   "bytes": 313712,
    "ext": "glb"
   },
   {
@@ -2967,7 +3620,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "ui",
    "rel": "models/ui/sushi_nigiri.glb",
    "src": "../models/ui/sushi_nigiri.glb",
-   "bytes": 217432,
+   "bytes": 133920,
    "ext": "glb"
   },
   {
@@ -2976,7 +3629,7 @@ window.PREVIEW_MANIFEST = {
    "cat": "ui",
    "rel": "models/ui/sushi_sashimi.glb",
    "src": "../models/ui/sushi_sashimi.glb",
-   "bytes": 177960,
+   "bytes": 198276,
    "ext": "glb"
   }
  ],
@@ -2986,8 +3639,8 @@ window.PREVIEW_MANIFEST = {
   "fish": 0,
   "scene": 0,
   "ui": 0,
-  "shots": 100,
-  "models": 199,
+  "shots": 134,
+  "models": 223,
   "bytes": 0
  }
 };

@@ -25,6 +25,21 @@
     align-items: center; justify-content: center; text-align: center; padding: 28px; color: var(--dim);
   }
   #viewport .fallback b { color: var(--txt); font-size: 16px; }
+  /* 自动导演开关：贴在画布右下角，开启时高亮。它是 canvas 的兄弟元素浮在上面，点它只切导演、不触发画布拖拽，
+     画布其余区域仍是 OrbitControls 的拖拽区；关闭时只是变暗，位置不变，方便用户原地再点开启 */
+  .director-toggle {
+    position: absolute; right: 12px; bottom: 12px; z-index: 4;
+    display: inline-flex; align-items: center; gap: 7px;
+    padding: 7px 13px; border-radius: 999px; font-size: 12.5px; font-weight: 600;
+    background: rgba(27, 43, 58, .85); color: var(--txt); border: 1px solid var(--line);
+    cursor: pointer; backdrop-filter: blur(6px); user-select: none; -webkit-user-select: none;
+  }
+  .director-toggle:hover { border-color: var(--accent); color: var(--accent); }
+  .director-toggle .dot-led { width: 8px; height: 8px; border-radius: 50%; background: var(--dim); flex: 0 0 auto; }
+  .director-toggle.on { color: #06121d; background: var(--accent); border-color: var(--accent); }
+  .director-toggle.on .dot-led { background: #06121d; }
+  .director-toggle.on:hover { color: #06121d; opacity: .88; }
+  .director-toggle:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
   .v3-panel { display: flex; flex-direction: column; gap: 14px; }
   .v3-box { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 15px 16px; }
   .v3-box h3 { font-size: 14px; margin-bottom: 9px; }
@@ -72,8 +87,8 @@
 <script type="importmap">
 {
   "imports": {
-    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
-    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+    "three": "../node_modules/three/build/three.module.js",
+    "three/addons/": "../node_modules/three/examples/jsm/"
   }
 }
 </script>
@@ -87,15 +102,15 @@
 <main class="wrap">
   <h1>3D 模型查看器 · 渲染导出</h1>
   <p class="sub">这里查看的是根目录 <code>models/</code> 里存的 3D 模型源资源——游戏内由运行时直渲染取帧（管线说明见 <code>models/README.md</code>）。
-  把 <code>.glb</code>、<code>.gltf</code> 或 <code>.obj</code> 拖进来即可旋转检查、在顶部四级筛选里按「模型类型 → 模型 → 状态 → 游戏动作」点选并播放游戏动作（GLTF 片段或 poseAnim 循环）、切换镜头，
+  把 <code>.glb</code>、<code>.gltf</code> 或 <code>.obj</code> 拖进来即可旋转检查、在顶部四级筛选里按「模型类型 → 模型 → 状态 → 游戏动作」点选并播放游戏动作、切换镜头，
   最后把当前画面或整段动作渲染成 PNG 图片与序列帧雪碧图下载下来作离线对照（不要放进 <code>src/assets/</code>，正式更新走改模型源重跑构建）。
-  左键拖拽旋转，滚轮缩放，右键拖拽平移；按 <kbd>←</kbd> / <kbd>→</kbd> 可在当前筛选的模型条里快速切换上一个、下一个模型（首尾循环）。</p>
+  左键拖拽旋转，滚轮缩放，右键拖拽平移；画面右下角的「自动导演」默认开启，它会绕着模型转动镜头，你一动手转动视图它就关闭，再点它即可重新开启；按 <kbd>←</kbd> / <kbd>→</kbd> 可在当前筛选的模型条里快速切换上一个、下一个模型（首尾循环）。</p>
 
   <div class="note" id="load-error"></div>
 
   <!-- 顶部四级筛选：①模型类型（全部/角色/鱼/场景/UI）→ ②模型（该类型登记的具体模型）→
        ③状态（模型在游戏里的一种状态，如戴夫的潜泳/装备/日常/帮厨）→ ④当前模型的游戏动作。
-       角色在第二级按物体分组显示（戴夫/配角）；状态行在选了带状态的模型时出现（戴夫四态、配角只有日常一态），
+       角色在第二级按物体分组显示（戴夫/配角）；状态行在选了带状态的模型时出现，
        点状态即换成该状态模型并加载到下方画布，切模型时动作自动回到该模型第一个动作；
        模型条首尾的 ‹ › 按钮与键盘 ←/→ 在当前筛选列表里步进到上一个/下一个模型，首尾循环 -->
   <div class="toolbar" id="model-toolbar">
@@ -125,7 +140,7 @@
     </div>
     <div class="model-row" id="action-row">
       <span class="model-row-label">游戏动作</span>
-      <div class="model-strip" id="action-list"><span class="empty-text">加载模型后，这里会列出它真实对应的动作：模型自带的 GLTF 片段，或游戏渲染管线同款的 poseAnim 循环</span></div>
+      <div class="model-strip" id="action-list"><span class="empty-text">加载模型后，这里会列出它真实对应的动作：模型文件自带的动画片段</span></div>
       <span class="row-info" id="action-selected-info"></span>
       <button class="btn" id="btn-playpause" type="button" disabled>暂停</button>
       <input type="range" id="anim-range" min="0" max="0" step="0.01" value="0" disabled>
@@ -135,10 +150,14 @@
 
   <div class="v3-layout">
     <div id="viewport">
+      <button type="button" class="director-toggle on" id="btn-director" aria-pressed="true"
+        title="自动导演：镜头自动绕模型旋转。用鼠标在画布上转动视图会暂时接管镜头并关闭导演；关闭后点这里重新开启（导出时自动暂停，导出完按开关状态恢复）">
+        <span class="dot-led" aria-hidden="true"></span>自动导演
+      </button>
       <div id="drop-hint">松开鼠标即可加载模型</div>
       <div class="fallback" id="cdn-fallback">
         <b>Three.js 没有加载出来</b>
-        <span>这个页面通过 CDN 加载 Three.js，需要联网，并且建议用本地服务器打开
+        <span>这个页面使用本地 Three.js。请先安装项目依赖，再启动预览服务器
         （在仓库根目录运行 <code>make preview-serve</code> 后访问 <code>http://localhost:8000/preview/model3d.html</code>）。
         联网后刷新页面即可；本页顶部的模型清单与说明不受影响。</span>
       </div>
@@ -169,7 +188,7 @@
           <button class="btn" type="button" data-cam="top">顶面</button>
           <button class="btn" type="button" data-cam="persp">透视</button>
         </div>
-        <label style="margin-top:8px"><input type="checkbox" id="opt-rotate" checked> 自动旋转（导出时自动暂停）</label>
+        <label style="margin-top:8px"><input type="checkbox" id="opt-rotate" checked> 自动旋转（同画布右下角「自动导演」，导出时自动暂停）</label>
         <label><input type="checkbox" id="opt-wireframe"> 线框模式</label>
         <label><input type="checkbox" id="opt-grid" checked> 地面网格</label>
         <label><input type="checkbox" id="opt-normalize" checked> 加载时自动居中并归一化大小</label>
@@ -187,7 +206,7 @@
       <div class="v3-box">
         <h3>渲染导出图片 / 序列帧</h3>
         <p>按当前镜头把画面渲染下来作离线对照。导整段动作时，当前动作是 GLTF 片段就逐帧导出该片段，
-        是 poseAnim 游戏动作就按它逐帧采样（与运行时直渲染同口径的相位），没有可用动作才绕竖轴转一圈导出一组旋转帧；结果是一张横向拼好的雪碧图 PNG，下载后请不要放进
+        没有可用动作才绕竖轴转一圈导出一组旋转帧；结果是一张横向拼好的雪碧图 PNG，下载后请不要放进
         <code>src/assets/</code>——正式更新走改模型源后重跑 <code>make pipeline</code>。</p>
         <p>帧率</p>
         <select id="exp-fps">
@@ -222,12 +241,12 @@
   </div>
 
   <div class="note">
-    <b>快速切换模型</b>：在顶部模型条点首尾的 ‹ ›，或直接按 <kbd>←</kbd> / <kbd>→</kbd>，即可在当前类型与搜索筛选出的模型里切换上一个、下一个，首尾自动循环；「当前模型信息」里的文字按钮是同一组切换的另一个入口。搜索框里编辑文字时方向键照常移动光标，不会误切模型。角色类型下第二级点物体、第三级在状态行用同样的 ‹ › 或方向键切换该角色的状态（戴夫四态、配角只有日常一态）。
+    <b>快速切换模型</b>：在顶部模型条点首尾的 ‹ ›，或直接按 <kbd>←</kbd> / <kbd>→</kbd>，即可在当前类型与搜索筛选出的模型里切换上一个、下一个，首尾自动循环；「当前模型信息」里的文字按钮是同一组切换的另一个入口。搜索框里编辑文字时方向键照常移动光标，不会误切模型。角色类型下第二级点物体、第三级在状态行用同样的 ‹ › 或方向键切换该角色的状态。
   </div>
   <div class="note">
     <b>怎样把自己的模型登记进来</b>：把模型放进根目录 <code>models/</code> 的对应类别子目录
     （<code>chars/</code>、<code>fish/</code>、<code>props/</code>、<code>scenes/</code>，带外部纹理的就整组放进同一个子文件夹），
-    运行 <code>python3 tools/preview_manifest.py</code>（或 <code>make preview</code>），再用 <code>make preview-serve</code> 打开本页，
+    运行 <code>node tools/preview_manifest.ts</code>（或 <code>make preview</code>），再用 <code>make preview-serve</code> 打开本页，
     页面顶部的横向模型条里就会出现它，可以用搜索和类别筛选找到它。也可以用网址参数分享到具体某个模型：
     <code>?model=../models/fish/你的文件.glb</code>。管线布局与命名约定见 <code>models/README.md</code>。
   </div>
@@ -237,7 +256,7 @@
 <script src="manifest.js"></script>
 <script src="shared.js"></script>
 <script>
-  /* CDN 失败兜底：模块加载成功时这里会被置位，8 秒还没置位就把故障说明亮出来。 */
+  /* 本地模块加载失败兜底：模块加载成功时这里会被置位，8 秒还没置位就把故障说明亮出来。 */
   window.__p3dReady = false;
   setTimeout(function () {
     if (!window.__p3dReady) document.getElementById('cdn-fallback').style.display = 'flex';
@@ -268,14 +287,43 @@ var controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
 controls.autoRotate = true;
 controls.autoRotateSpeed = 1.4;
+/* 自动导演 = OrbitControls 的 autoRotate（绕模型匀速转圈），不另造运镜脚本：
+   默认开启，用户在画布上转动视图即接管镜头并关闭导演，之后再点画布右下角开关重新开启；
+   侧栏「自动旋转」复选框是同一状态的另一个入口，两处共用 setDirector 同步；
+   导出期间临时关 autoRotate 由 beginExport/restore 单独接管，导演开关状态不因此改变。 */
+var directorBtn = document.getElementById('btn-director');
+var rotateCheckbox = document.getElementById('opt-rotate');
+function setDirector(on) {
+  controls.autoRotate = !!on;
+  if (rotateCheckbox) rotateCheckbox.checked = !!on;
+  if (directorBtn) {
+    directorBtn.classList.toggle('on', !!on);
+    directorBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+  }
+}
+if (directorBtn) {
+  directorBtn.addEventListener('click', function () { setDirector(!controls.autoRotate); });
+}
+// 点击选中、双指缩放及平移均不改变导演状态。只有实际旋转才交出镜头。
+var directorPointers = new Map();
+var directorCanvas = renderer.domElement;
+directorCanvas.addEventListener('pointerdown', function (e) {
+  var modifier = e.ctrlKey || e.metaKey || e.shiftKey;
+  var rotates = e.pointerType === 'touch' || (e.button === 0 && !modifier) || (e.button === 2 && modifier);
+  directorPointers.set(e.pointerId, rotates ? [e.clientX, e.clientY] : null);
+  if (directorPointers.size > 1) directorPointers.forEach(function (_, id) { directorPointers.set(id, null); });
+});
+directorCanvas.addEventListener('pointermove', function (e) {
+  var start = directorPointers.get(e.pointerId);
+  if (controls.autoRotate && start && Math.hypot(e.clientX - start[0], e.clientY - start[1]) > 2) setDirector(false);
+});
+['pointerup','pointercancel','lostpointercapture'].forEach(function (name) {
+  directorCanvas.addEventListener(name, function (e) { directorPointers.delete(e.pointerId); });
+});
+/* 初始与侧栏复选框一致：默认开启。模块若加载失败这里的代码根本不执行，
+   右下角按钮只是个带 .on 样式的静态元素，不会误导用户以为导演开着——因为画布上也没有任何东西在转。 */
 
-scene.add(new THREE.HemisphereLight(0xdff2ff, 0x1a2c3d, 1.15));
-var keyLight = new THREE.DirectionalLight(0xffffff, 2.0);
-keyLight.position.set(4, 6, 3);
-scene.add(keyLight);
-var rimLight = new THREE.DirectionalLight(0x7fd4ff, 0.9);
-rimLight.position.set(-5, 2, -4);
-scene.add(rimLight);
+window.PreviewShared.lightStudio(THREE, renderer, scene);
 
 var grid = new THREE.GridHelper(8, 16, 0x3fa9d9, 0x24384a);
 grid.position.y = -1.25;
@@ -286,14 +334,10 @@ var svgPlane = null;         // 2D 美术贴图平面，与模型互斥展示
 var currentStem = 'demo';    // 导出文件名前缀，取自模型文件名
 var clock = new THREE.Clock();
 
-/* 动作状态：mixer 挂在当前模型根上，actions 按 GLTF 片段名存，activeAction 是正在播的那一条片段；
-   游戏动作走 poseAnim（见下方 poseAnim）：activeKind 记当前选中的动作类型（clip / pose），
-   actionEntries 是当前模型真实可用的动作清单（片段在前、poseAnim 在后），切模型时自动回到第一个 */
+/* 导出器已把每个模型的动作写到自己的 GLB，预览直接使用文件内的片段。 */
 var mixer = null, actions = {}, activeAction = null, activeClip = null;
 var playing = false, scrubbing = false, exportBusy = false;
 var activeKind = null, actionEntries = [];
-var poseTime = 0, poseLoopT = 0;   // poseAnim 播放头（秒）与预览循环长度（见 poseLoopFor）
-
 function resize() {
   var r = viewport.getBoundingClientRect();
   renderer.setSize(Math.max(1, r.width), Math.max(1, r.height));
@@ -372,8 +416,6 @@ function updateStats(label) {
   var animTxt = '无';
   if (activeKind === 'clip' && activeClip) {
     animTxt = Object.keys(actions).length + ' 个片段（当前：' + activeClip.name + '）';
-  } else if (activeKind === 'pose') {
-    animTxt = '游戏动作 poseAnim（当前）' + (Object.keys(actions).length ? '，另有 ' + Object.keys(actions).length + ' 个 GLTF 片段' : '，无 GLTF 片段');
   } else if (actionEntries.length) {
     animTxt = actionEntries.length + ' 个（未播放）';
   }
@@ -397,64 +439,6 @@ function frameObject(obj) {
 }
 function rootObject() { return current || svgPlane; }
 
-/* ---------- 游戏动作：poseAnim（单实例直引管线实现） ---------- */
-/* 单实例裁定（全局管线域 #11/#331）：本页 Three 来自 importmap CDN 单实例；
- * poseAnim 经下方动态 import 管线模块 tools/render3d/models.mjs 拉取同一实现的
- * poseAnim/animatedNodes/loopSpecFor，口径天然一致、改公式只改一处。
- * 历史双实例（importmap 一份、vendored 一份）已退役——若管线模块将来改为引用 bare
- * 'three'，必须先让本页 importmap 与管线模块共用同一 URL，禁止再起第二实例。
- * 模块加载失败（本地离线直开本页）时 pose 动作不可用，GLTF 片段不受影响。
- * 本页播放头仍按秒走（poseTime/poseLoopT），调用时用 posePhaseOf 换算相位 u∈[0,1)。 */
-var REAL_POSE = null;
-import('../tools/render3d/models.mjs').then(function (m) { REAL_POSE = m; }).catch(function (e) { if (window.console) console.warn('poseAnim 模块加载失败', e); });
-var currentPoseOpts = { style: 'fish', subtype: '' };
-function poseOptsForStem(stem) {
-  var s = stem || '';
-  var GUNS = ['rifle', 'shotgun', 'sniper', 'netgun', 'sleepdart', 'grenade'];
-  if (s.indexOf('icon_') === 0) {
-    var sub = s.slice(5);
-    if (sub === 'boat') sub = 'boatIcon';
-    return { style: 'icon', subtype: sub };
-  }
-  if (s.indexOf('sushi_') === 0) return { style: 'sushi', subtype: s.slice(6) };
-  if (s.indexOf('crop_') === 0) return { style: 'crop', subtype: s.slice(5) };
-  if (s === 'boat') return { style: 'boat', subtype: '' };
-  if (s.indexOf('bg_') === 0 || s.indexOf('restaurant_') === 0) return { style: 'scene', subtype: s.replace(/^bg_/, '') };
-  if (s === 'dave_diving') return { style: 'diver', subtype: '' };
-  if (s === 'dave_gear' || s === 'dave_chef') return { style: 'walk', subtype: '' };
-  if (s === 'dave_daily') return { style: 'casual', subtype: '' };
-  if (s.indexOf('_daily') > 0 || s.indexOf('_front') > 0 || s === 'dave_daily_front' || s === 'dave_chef_front') return { style: 'person', subtype: '' };
-  if (s === 'jellyfish') return { style: 'jelly', subtype: '' };
-  if (['octopus', 'squid', 'giantsquid', 'vampiresquid'].indexOf(s) >= 0) return { style: 'cephalopod', subtype: '' };
-  if (['crab', 'lobster', 'kingcrab'].indexOf(s) >= 0) return { style: 'crustacean', subtype: '' };
-  if (s.indexOf('seahorse') >= 0) return { style: 'seahorse', subtype: '' };
-  if (['megalodon', 'greatwhite', 'giantaniso'].indexOf(s) >= 0) return { style: 'shark', subtype: '' };
-  return { style: 'fish', subtype: '' };
-}
-function poseSpecFor(opts) {
-  var GUNS = ['rifle', 'shotgun', 'sniper', 'netgun', 'sleepdart', 'grenade'];
-  if (opts.style === 'icon' && GUNS.indexOf(opts.subtype) >= 0) return { kind: 'icon', subtype: 'gun', gunSubtype: opts.subtype };
-  return { kind: opts.style, subtype: opts.subtype };
-}
-function poseAnim(root, phase, opts) {
-  if (!root || !REAL_POSE) return;
-  var o = opts || currentPoseOpts;
-  /* 单向轮播云按绝对时间以自身速度漂移：把播放头时间透传给 poseAnim，
-   * 云速与预览循环时长互不影响，其余节点仍只认 phase。 */
-  if (o && o.tSec == null) o = Object.assign({}, o, { tSec: poseTime });
-  REAL_POSE.poseAnim(root, phase, o);
-}
-function posePhaseOf(sec) { return poseLoopT > 0 ? (sec / poseLoopT) % 1 : 0; }
-function poseNodeNames(root) {
-  if (!root || !REAL_POSE) return [];
-  return REAL_POSE.animatedNodes(root, currentPoseOpts).map(function (n) { return n.name; });
-}
-function poseLoopFor(names) {
-  if (!names.length) return 0;
-  if (!REAL_POSE) return 8 / 12;
-  return REAL_POSE.loopSpecFor(poseSpecFor(currentPoseOpts)).duration || 8 / 12;
-}
-
 /* ---------- 动作横栏接线（第四级横栏） ---------- */
 var actionListEl = document.getElementById('action-list');
 var actionInfoEl = document.getElementById('action-selected-info');
@@ -463,7 +447,7 @@ var animTime = document.getElementById('anim-time');
 var playBtn = document.getElementById('btn-playpause');
 
 function isActionOn(en) {
-  return activeKind === en.kind && (en.kind === 'pose' || (activeClip && activeClip.name === en.name));
+  return activeClip && activeClip.name === en.name;
 }
 function renderActionBar() {
   if (!actionListEl) return;
@@ -471,7 +455,7 @@ function renderActionBar() {
   if (!actionEntries.length) {
     var sp = document.createElement('span');
     sp.className = 'empty-text';
-    sp.textContent = '无动作：该模型没有 GLTF 片段，命名节点也不触发 poseAnim，游戏里就是静态图';
+    sp.textContent = '该模型没有动画片段。';
     actionListEl.appendChild(sp);
     return;
   }
@@ -479,10 +463,8 @@ function renderActionBar() {
     var btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'btn model-chip' + (isActionOn(en) ? ' on' : '');
-    btn.textContent = en.kind === 'pose' ? 'poseAnim 游戏动作' : en.name;
-    btn.title = en.kind === 'pose'
-      ? '与 tools/render3d 渲染管线同一 poseAnim：按 tail/dorsal/pec/tentacles/claw/bell/arm/leg 命名节点摆动，游戏运行时直渲染即由它按相位取帧'
-      : '模型自带的 GLTF 动画片段';
+    btn.textContent = en.name;
+    btn.title = '模型自带的动画片段';
     btn.addEventListener('click', function () { selectAction(en); });
     actionListEl.appendChild(btn);
   });
@@ -496,11 +478,6 @@ function updateAnimUI() {
     animRange.max = String(activeClip.duration || 0);
     animTime.textContent = '0.00 / ' + (activeClip.duration || 0).toFixed(2) + 's';
     if (actionInfoEl) actionInfoEl.innerHTML = '当前动作 <b>' + S.esc(activeClip.name) + '</b> · ' + (activeClip.duration || 0).toFixed(2) + 's';
-  } else if (activeKind === 'pose') {
-    animRange.max = String(poseLoopT || 0);
-    animRange.value = '0';
-    animTime.textContent = '0.00 / ' + poseLoopT.toFixed(2) + 's';
-    if (actionInfoEl) actionInfoEl.innerHTML = '当前动作 <b>poseAnim 游戏动作</b> · 约 ' + poseLoopT.toFixed(2) + 's 一轮';
   } else {
     animTime.textContent = '0.00 / 0.00s';
     animRange.value = '0';
@@ -523,26 +500,10 @@ function playClip(name) {
   }
   updateAnimUI();
 }
-function selectPose() {
-  if (!current) return;
-  if (activeAction) activeAction.stop();
-  activeAction = null; activeClip = null;
-  activeKind = 'pose';
-  poseTime = 0;
-  playing = true;
-  poseAnim(current, 0);
-  updateAnimUI();
-}
-function selectAction(en) {
-  if (en.kind === 'pose') selectPose();
-  else playClip(en.name);
-}
-/* 按游戏真实关系建动作清单：模型自带 GLTF 片段是其真实动作、排在前面；
-   命名节点命中 poseAnim 的模型追加「游戏动作 · poseAnim 循环」（登记的 84 个模型无片段、靠的就是它）；
-   两者都没有则为空清单，横栏显示静态说明。切模型时自动回到第一个动作并播放。 */
+function selectAction(en) { playClip(en.name); }
 function setupActions(animations, root) {
   mixer = null; actions = {}; activeAction = null; activeClip = null; playing = false;
-  activeKind = null; actionEntries = []; poseTime = 0; poseLoopT = 0;
+  activeKind = null; actionEntries = [];
   if (animations && animations.length && root) {
     mixer = new THREE.AnimationMixer(root);
     animations.forEach(function (clip, i) {
@@ -551,29 +512,17 @@ function setupActions(animations, root) {
       actionEntries.push({ kind: 'clip', name: nm });
     });
   }
-  var names = poseNodeNames(root);
-  if (names.length) {
-    poseLoopT = poseLoopFor(names);
-    actionEntries.push({ kind: 'pose', name: '游戏动作（poseAnim）' });
-  }
   if (actionEntries.length) selectAction(actionEntries[0]);
   else updateAnimUI();
 }
 playBtn.addEventListener('click', function () {
   playing = !playing;
   playBtn.textContent = playing ? '暂停' : '播放';
-  if (playing && activeKind === 'pose' && current) poseAnim(current, posePhaseOf(poseTime));
 });
 animRange.addEventListener('pointerdown', function () { scrubbing = true; });
 window.addEventListener('pointerup', function () { scrubbing = false; });
 animRange.addEventListener('input', function () {
   var v = parseFloat(animRange.value) || 0;
-  if (activeKind === 'pose' && current) {
-    poseTime = v;
-    poseAnim(current, posePhaseOf(v));
-    animTime.textContent = v.toFixed(2) + ' / ' + poseLoopT.toFixed(2) + 's';
-    return;
-  }
   if (!mixer || !activeAction) return;
   mixer.setTime(v);
   animTime.textContent = v.toFixed(2) + ' / ' + (activeClip.duration || 0).toFixed(2) + 's';
@@ -587,7 +536,6 @@ function setCurrent(obj, label, animations, stem) {
   if (current) { scene.remove(current); disposeNode(current); }
   current = obj;
   currentStem = stem || stemOf(label);
-  currentPoseOpts = poseOptsForStem(currentStem); // 供 poseAnim/loopSpec 推导本模型口径（stem 为空时回落默认鱼类）
   if (document.getElementById('opt-normalize').checked) {
     var box = new THREE.Box3().setFromObject(obj);
     var size = new THREE.Vector3(); box.getSize(size);
@@ -657,7 +605,6 @@ function demoFish() {
   box(0.12, 0.16, 0.12, '#10161d', -1.42, 0.14, 0.26);
   box(0.12, 0.16, 0.12, '#10161d', -1.42, 0.14, -0.26);
   box(0.5, 0.16, 0.59, ORANGE, -0.62, 0, 0);
-  // 演示方块鱼也按 poseAnim 的命名节点约定给鳍片命名，这样初始演示就能播游戏动作、第四级横栏不是空的
   box(0.1, 0.55, 0.08, DARK, 0.05, 0.68, 0, 0, 0, -0.42).name = 'dorsal';
   box(0.62, 0.3, 0.09, DARK, 1.1, 0.3, 0, 0, 0, 0.72).name = 'tail';
   box(0.62, 0.3, 0.09, DARK, 1.1, -0.3, 0, 0, 0, -0.72).name = 'tail';
@@ -688,7 +635,7 @@ document.getElementById('btn-url').addEventListener('click', function () {
   var v = document.getElementById('url-input').value.trim();
   if (v) loadFromURL(v, v);
 });
-document.getElementById('opt-rotate').addEventListener('change', function (e) { controls.autoRotate = e.target.checked; });
+rotateCheckbox.addEventListener('change', function (e) { setDirector(e.target.checked); });
 document.getElementById('opt-wireframe').addEventListener('change', function (e) { applyWireframe(e.target.checked); });
 document.getElementById('opt-grid').addEventListener('change', function (e) { grid.visible = e.target.checked; });
 function applyBg() {
@@ -823,19 +770,14 @@ function markActiveModel(src, scroll) {
    状态行点选即加载对应状态模型；物体表按当前清单里的角色模型自动派生，不写死清单外角色。
    非角色模型没有 <物体名>_<状态名> 结构，永远只有一个状态，故第三级整行隐藏——空状态行没有信息量。
    切换物体时若当前深链接/画布模型属于新物体，状态行会按它高亮，物体本身不被改动。 */
-var CHAR_STATE_ORDER = ['diving', 'gear', 'daily', 'chef', 'daily_front', 'chef_front'];
+var CHAR_STATE_ORDER = ['diving', 'gear', 'daily', 'chef', 'landFarm', 'dailyFront', 'chefFront'];
 var CHAR_STATE_LABELS = {
-  diving: '潜泳状态', gear: '装备状态', daily: '日常状态', chef: '帮厨状态',
-  daily_front: '日常正面立绘', chef_front: '帮厨正面立绘',
+  diving: '潜泳', gear: '装备', daily: '日常', chef: '帮厨',
+  dailyFront: '日常正面', chefFront: '帮厨正面', landFarm: '陆地农场',
 };
-function charOf(stem) {
-  var m = /^(.+?)_(diving|gear|daily|chef|daily_front|chef_front)$/.exec(stem || '');
-  return m ? m[1] : '';
-}
-function stateOf(stem) {
-  var m = /^(.+?)_(diving|gear|daily|chef|daily_front|chef_front)$/.exec(stem || '');
-  return m ? m[2] : '';
-}
+var characterByStem = new Map(charModels().map(function(m) { return [m.stem, m]; }));
+function charOf(stem) { return characterByStem.get(stem)?.character || stem; }
+function stateOf(stem) { return characterByStem.get(stem)?.state || ''; }
 function charModels() {
   return (M.models || []).filter(function (m) { return m.cat === 'chars'; });
 }
@@ -914,7 +856,7 @@ function renderModelList() {
   var models = M.models || [];
   modelListEl.innerHTML = '';
   if (!models.length) {
-    modelListEl.innerHTML = '<span class="empty-text">还没有登记模型文件。把模型放进根目录 <code>models/</code> 的对应类别子目录，运行 <code>python3 tools/preview_manifest.py</code> 后刷新页面，这里就会出现横向模型条。</span>';
+    modelListEl.innerHTML = '<span class="empty-text">还没有登记模型文件。把模型放进根目录 <code>models/</code> 的对应类别子目录，运行 <code>node tools/preview_manifest.ts</code> 后刷新页面，这里就会出现横向模型条。</span>';
     modelCountEl.textContent = '';
     return;
   }
@@ -970,7 +912,7 @@ function renderModelList() {
       var active = modelState.char === grp.id;
       btn.className = 'btn model-chip' + (active ? ' on' : '');
       btn.dataset.char = grp.id;
-      btn.textContent = grp.id + '（' + grp.models.length + ' 状态）';
+      btn.textContent = (grp.models[0].label || grp.id) + '（' + grp.models.length + ' 状态）';
       btn.title = '在第三行「状态」里切换它的 ' + grp.models.map(function (m) { return CHAR_STATE_LABELS[stateOf(m.stem)] || stateOf(m.stem); }).join('、');
       btn.addEventListener('click', function () {
         modelState.char = grp.id;
@@ -988,7 +930,7 @@ function renderModelList() {
     return;
   }
   if (!list.length) {
-    modelListEl.innerHTML = '<span class="empty-text">没有符合条件的模型。换个关键词或类型试试；如果是刚新增的文件，请先运行 <code>python3 tools/preview_manifest.py</code> 重新登记。</span>';
+    modelListEl.innerHTML = '<span class="empty-text">没有符合条件的模型。换个关键词或类型试试；如果是刚新增的文件，请先运行 <code>node tools/preview_manifest.ts</code> 重新登记。</span>';
   }
   list.forEach(function (m) {
     var btn = document.createElement('button');
@@ -1153,7 +1095,11 @@ function beginExport() {
   }
   return function restore() {
     scene.background = prevBg;
-    controls.autoRotate = wasRotate && document.getElementById('opt-rotate').checked;
+    /* 导出只临时关 autoRotate，开关状态以恢复前为准：wasRotate 快照了导出开始那一刻的导演开/关，
+       导出期间用户在画布上动手也不会改开关（手势会关导演，但 beginExport 已快照，直接赋值会绕过同步）；
+       这里不调 setDirector เพราะ它会把 wasRotate=false 时本就不该改的 UI 刷一遍——其实两者等价，
+       只是快照赋值更直白地表达「导出完原样恢复」。 */
+    controls.autoRotate = wasRotate;
     renderer.render(scene, camera);
   };
 }
@@ -1177,10 +1123,7 @@ function exportSequence() {
   if (exportBusy || !root) return;
   var fps = parseInt(document.getElementById('exp-fps').value, 10) || 12;
   var hasClip = activeKind === 'clip' && !!(mixer && activeAction && activeClip && activeClip.duration > 0);
-  var hasPose = activeKind === 'pose' && poseLoopT > 0 && !!current;
-  // 导出跟随当前选中动作：片段按片段时长、poseAnim 按预览循环长度逐帧采样，都没有动作才转台一圈
-  var total = hasClip ? Math.max(1, Math.round(activeClip.duration * fps))
-    : hasPose ? Math.max(1, Math.round(poseLoopT * fps)) : 24;
+  var total = hasClip ? Math.max(1, Math.round(activeClip.duration * fps)) : 24;
   // 雪碧图一次拼进内存，帧数封顶 240，超出时提示改用更低帧率或更短片段
   if (total > 240) {
     setExportStatus('这个片段在 ' + fps + ' fps 下共有 ' + total + ' 帧，超过单次导出上限 240 帧。请降低帧率或截短片段后再导出。');
@@ -1207,7 +1150,6 @@ function exportSequence() {
     var batchEnd = Math.min(total, i + 4);
     while (i < batchEnd) {
       if (hasClip) mixer.setTime(i / fps);
-      else if (hasPose) poseAnim(root, posePhaseOf(i / fps), Object.assign({}, currentPoseOpts, { tSec: i / fps }));
       else root.rotation.y = prevRotY + (i / total) * Math.PI * 2;
       renderer.render(scene, camera);
       ctx.drawImage(srcCanvas, (i % cols) * cellW, Math.floor(i / cols) * cellH, cellW, cellH);
@@ -1220,17 +1162,16 @@ function exportSequence() {
     }
     root.rotation.y = prevRotY;
     if (hasClip) mixer.setTime(prevTime);
-    else if (hasPose) poseAnim(root, posePhaseOf(poseTime));   // 导出逐帧改过姿态，结束后回到预览播放头那一帧的姿态
     restore();
     sheet.toBlob(function (blob) {
       exportBusy = false;
       btn.disabled = false;
       if (blob) {
-        var name = currentStem + '-' + (hasClip ? (activeClip.name || 'anim') : hasPose ? 'pose' : 'turntable') + '-sheet-'
+        var name = currentStem + '-' + (hasClip ? (activeClip.name || 'anim') : 'turntable') + '-sheet-'
           + cols + 'x' + rows + '.png';
         downloadBlob(blob, name);
         setExportStatus('已导出序列帧雪碧图：' + name + '（' + total + ' 帧，按 ' + fps + ' fps）' +
-          (hasClip ? '' : hasPose ? '。这组帧由 poseAnim 游戏动作逐帧采样，与运行时直渲染同口径的相位取帧。' : '。当前模型没有可用动作，这组是绕竖轴旋转一周的帧。') +
+          (hasClip ? '' : '。当前模型没有可用动作，这组是绕竖轴旋转一周的帧。') +
           '仅作离线对照，请不要放进 src/assets/；命名规范见 models/README.md。');
       } else {
         setExportStatus('导出失败：浏览器没有生成图片数据，请重试或换一个浏览器。');
@@ -1269,13 +1210,6 @@ function tick() {
       animRange.value = String(activeAction.time % (activeClip.duration || 1));
       animTime.textContent = (activeAction.time % (activeClip.duration || 1)).toFixed(2) +
         ' / ' + (activeClip.duration || 0).toFixed(2) + 's';
-    }
-  } else if (playing && activeKind === 'pose' && current && !exportBusy) {
-    poseTime = poseLoopT > 0 ? (poseTime + dt) % poseLoopT : poseTime + dt;
-    poseAnim(current, posePhaseOf(poseTime));
-    if (!scrubbing) {
-      animRange.value = String(poseTime);
-      animTime.textContent = poseTime.toFixed(2) + ' / ' + poseLoopT.toFixed(2) + 's';
     }
   }
   controls.update();

@@ -1,5 +1,21 @@
 "use strict";
 (() => {
+  // tools/render3d/studio.ts
+  function lightStudio(THREE, renderer, scene) {
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.16;
+    scene.add(new THREE.HemisphereLight(16775405, 10662639, 1.68));
+    const directional = (color, intensity, x, y, z) => {
+      const light = new THREE.DirectionalLight(color, intensity);
+      light.position.set(x, y, z);
+      scene.add(light);
+    };
+    directional(16772041, 2.32, 3.5, 5, 4);
+    directional(9043962, 2.15, -5, 2, -4);
+    directional(13757439, 0.68, -2, -1, 5);
+  }
+
   // preview/shared.ts
   (function() {
     "use strict";
@@ -163,6 +179,7 @@
       return "\u2605\u2605\u2605\u2605".slice(0, Math.max(0, Math.min(4, n || 0))) || "\u2605";
     }
     window.PreviewShared = {
+      lightStudio,
       $,
       $$,
       esc,

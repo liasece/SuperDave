@@ -25,14 +25,15 @@ import { buildDiver } from '../../../tools/render3d/model/diver.ts';
 import { buildPerson } from '../../../tools/render3d/model/person.ts';
 import { buildWalk } from '../../../tools/render3d/model/walk.ts';
 import { buildCasualWalk } from '../../../tools/render3d/model/casual.ts';
+import { buildBack } from '../../../tools/render3d/model/back.ts';
 import { buildSushi, buildIcon } from '../../../tools/render3d/model/props.ts';
 import { buildBoat, buildScene, buildCrop, poseAnim, resetPose, animatedNodes } from '../../../tools/render3d/model/scene.ts';
 /* 餐厅独立组件构建器（#4 restpart 分发接线）：与离线 render-page.ts 的 buildRestPart
  * 同一名单、同一 subtype 分发，运行时 model3d.buildBySpec 据此取单件帧。
  * 日/夜形制由各件 opts.mode 决定（规格已分开登记 lantern_day/night 等两版）。 */
 import {
-  buildRestSea, buildRestSeaGlint, buildRestSunMoon, buildRestStars, buildRestSky, buildRestClouds,
-  buildRestWindowFrame, buildRestWall, buildRestBeam, buildRestFloor, buildRestSkirting, buildRestCounter,
+  buildRestSea, buildRestSeaGlint, buildRestSunMoon, buildRestStars, buildRestSky, buildRestClouds, buildRestBeach,
+  buildRestBeam, buildRestFloor, buildRestCounter,
   buildRestStool, buildRestTableware, buildRestPrepStation, buildRestShelf, buildRestLantern, buildRestMenuBoard,
   buildRestFishPicture, buildRestFishTank, buildRestPlant, buildRestFan, buildRestTeaSet,
 } from '../../../tools/render3d/model/restaurant.ts';
@@ -60,6 +61,7 @@ export {
   buildPerson,
   buildWalk,
   buildCasualWalk,
+  buildBack,
   buildBoat,
   buildScene,
   buildSushi,
@@ -76,11 +78,9 @@ export {
   buildRestStars,
   buildRestSky,
   buildRestClouds,
-  buildRestWindowFrame,
-  buildRestWall,
+  buildRestBeach,
   buildRestBeam,
   buildRestFloor,
-  buildRestSkirting,
   buildRestCounter,
   buildRestStool,
   buildRestTableware,
@@ -121,6 +121,7 @@ export const MODEL_BUILDERS = {
   buildPerson,
   buildWalk,
   buildCasualWalk,
+  buildBack,
   buildBoat,
   buildScene,
   buildSushi,
@@ -137,11 +138,9 @@ export const MODEL_BUILDERS = {
   buildRestStars,
   buildRestSky,
   buildRestClouds,
-  buildRestWindowFrame,
-  buildRestWall,
+  buildRestBeach,
   buildRestBeam,
   buildRestFloor,
-  buildRestSkirting,
   buildRestCounter,
   buildRestStool,
   buildRestTableware,

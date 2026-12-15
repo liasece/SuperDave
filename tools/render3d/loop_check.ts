@@ -10,11 +10,34 @@
  * 用法：node tools/render3d/loop_check.ts（失败时退出码 1）
  */
 import { buildFish, buildShark, buildCeph, buildCrustacean, buildJelly, buildSeahorse, buildAnomalocaris,
-  buildDiver, buildPerson, buildWalk, buildCasualWalk, buildBoat, buildScene, buildSushi, buildIcon, buildCrop,
-  buildRestSea, buildRestSeaGlint, buildRestSunMoon, buildRestStars, buildRestSky, buildRestClouds, buildRestWindowFrame, buildRestWall, buildRestBeam, buildRestFloor, buildRestSkirting, buildRestCounter, buildRestStool, buildRestTableware, buildRestPrepStation, buildRestShelf, buildRestLantern, buildRestMenuBoard, buildRestFishPicture, buildRestFishTank, buildRestPlant, buildRestFan, buildRestTeaSet,
+  buildDiver, buildPerson, buildWalk, buildCasualWalk, buildBack, buildBoat, buildScene, buildSushi, buildIcon, buildCrop,
+  buildRestSea, buildRestSeaGlint, buildRestSunMoon, buildRestStars, buildRestSky, buildRestClouds, buildRestBeach, buildRestBeam, buildRestFloor, buildRestCounter, buildRestStool, buildRestTableware, buildRestPrepStation, buildRestShelf, buildRestLantern, buildRestMenuBoard, buildRestFishPicture, buildRestFishTank, buildRestPlant, buildRestFan, buildRestTeaSet,
   buildReefPart, buildFarmPart, buildVillagePart, buildHubPart, poseAnim, resetPose, animatedNodes, loopSpecFor,
   LOOP_TARGET_SECONDS, LOOP_ICON_TARGET_SECONDS, CHAR_FPS, CHAR_KINDS } from './models.ts';
 import { MANIFEST, specFor } from './render.ts';
+import { Box3, OrthographicCamera, Vector3 } from 'three';
+import { frameModel } from './studio.ts';
+import { prepareMeshShading } from './mesh-shading.ts';
+
+// 离开原点的物体在俯视时最容易重复平移。投影八角能同时发现中心偏移与深度方向漏算。
+function checkFraming(box: Box3, aspect: number, elevation = 0) {
+  const camera = new OrthographicCamera(-1, 1, 1, -1, .01, 200);
+  frameModel(camera, box, aspect, elevation);
+  camera.updateMatrixWorld(true);
+  const center = box.getCenter(new Vector3()).project(camera);
+  if (Math.abs(center.x) > 1e-6 || Math.abs(center.y) > 1e-6) return '正交取景中心偏移';
+  const pt = new Vector3();
+  for (const x of [box.min.x, box.max.x]) {
+    for (const y of [box.min.y, box.max.y]) {
+      for (const z of [box.min.z, box.max.z]) {
+        pt.set(x, y, z).project(camera);
+        if (![pt.x, pt.y, pt.z].every(n => Number.isFinite(n) && Math.abs(n) <= 1)) return '正交取景裁切';
+      }
+    }
+  }
+  return null;
+}
+
 
 function buildRestPart(subtype, p, opts) {
   switch (subtype) {
@@ -24,11 +47,9 @@ function buildRestPart(subtype, p, opts) {
     case 'stars': return buildRestStars(p, opts);
     case 'sky': return buildRestSky(p, opts);
     case 'clouds': return buildRestClouds(p, opts);
-    case 'windowframe': return buildRestWindowFrame(p, opts);
-    case 'wall': return buildRestWall(p, opts);
+    case 'beach': return buildRestBeach(p, opts);
     case 'beam': return buildRestBeam(p, opts);
     case 'floor': return buildRestFloor(p, opts);
-    case 'skirting': return buildRestSkirting(p, opts);
     case 'counter': return buildRestCounter(p, opts);
     case 'stool': return buildRestStool(p, opts);
     case 'tableware': return buildRestTableware(p, opts);
@@ -59,6 +80,7 @@ function buildBySpec(spec) {
     case 'person': return buildPerson(p, spec.opts || {});
     case 'walk': return buildWalk(p, spec.opts || {});
     case 'casual': return buildCasualWalk(p, spec.opts || {});
+    case 'back': return buildBack(p, spec.opts || {}); // 俯视背面（陆地农场）
     case 'boat': return buildBoat(p, spec.opts || {});
     case 'scene': return buildScene(spec.subtitle || spec.opts?.mode || 'shallow', p, spec.opts || {});
     case 'restpart': return buildRestPart(spec.subtype || 'counter', p, spec.opts || {});
@@ -140,6 +162,12 @@ for (const entry of MANIFEST) {
     if (new Set(names).size !== names.length) errs.push('可动节点重名: ' + names.join(','));
     poseAnim(root, 0, poseOpts);
     const at0 = collectTransforms(root);
+    // 固定全景有意把云带和岸线延伸到画外，只有单件模型需要完整落在视口内。
+    if (!spec.fixedFrame) {
+      const bounds = new Box3().setFromObject(root);
+      const error = checkFraming(bounds, spec.preview.width / spec.preview.height, spec.viewElevDeg);
+      if (error) errs.push(error);
+    }
     poseAnim(root, 1, poseOpts);
     const at1 = collectTransforms(root);
     const diff = transformsEqual(at0, at1);
@@ -151,6 +179,17 @@ for (const entry of MANIFEST) {
     const back0 = collectTransforms(root);
     const diff2 = transformsEqual(at0, back0);
     if (diff2) errs.push('复位后≠phase0: ' + diff2);
+    // 多材质网格与单材质部件可能共用同一块木料。漏掉前者时，未提供的顶点色会让部分面变黑。
+    prepareMeshShading(root);
+    root.traverse((node: any) => {
+      if (!node.isMesh) return;
+      const materials = Array.isArray(node.material) ? node.material : [node.material];
+      const count = node.geometry.getAttribute('position').count;
+      if (materials.some(m => m.vertexColors) && node.geometry.getAttribute('color')?.count !== count)
+        errs.push('网格的顶点色数与顶点数不一致');
+      if (materials.some(m => m.isMeshStandardMaterial && !m.flatShading) && node.geometry.getAttribute('normal')?.count !== count)
+        errs.push('网格的法线数与顶点数不一致');
+    });
   }
   if (errs.length) failures.push(entry.id + ': ' + errs.join('; '));
   else pass++;
