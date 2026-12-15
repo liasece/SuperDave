@@ -6,7 +6,9 @@
   "description": "Super 戴夫（潜水员戴夫 DAVE THE DIVER 复刻超集）。构建链：Vite + Vue + TypeScript，产物为单个 HTML 文件（file:// 双击即玩、零外部资源）。验收脚本只用 Node 内置模块与本机 Playwright 缓存中的 headless shell，因此 Playwright 不作为 npm 依赖安装（公开版说明：本仓库为《潜水员戴夫》非商业复刻学习项目，与原作权利方无关，详见 README 许可证说明），版本钉子写在本文件的 playwrightBrowerBuild 字段并由 README 的验收节引用。",
   "scripts": {
     "dev": "vite",
+    "prebuild": "node scripts/gen-model-specs.ts",
     "build": "vite build",
+    "check:architecture": "node tools/architecture_test.ts",
     "typecheck": "vue-tsc --noEmit -p tsconfig.json",
     "preview": "vite preview",
     "render3d": "node tools/render3d/render.ts --all",

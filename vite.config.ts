@@ -1,6 +1,8 @@
 import { existsSync, readFileSync, renameSync } from 'node:fs';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { measureModel, type ModelSpecs } from './src/scripts/render3d/model-source.ts';
+import { animSpecsFor } from './src/scripts/render3d/model-registry.ts';
 import vue from '@vitejs/plugin-vue';
 import { defineConfig, type Plugin } from 'vite';
 import { viteSingleFile } from 'vite-plugin-singlefile';
@@ -8,9 +10,7 @@ import { viteSingleFile } from 'vite-plugin-singlefile';
 /**
  * model-specs 注入插件。
  *
- * 构建时读取 scripts/gen-model-specs.ts 生成的模型规格 JSON，在模块求值时
- * 同步挂出 window.MODEL_SPECS 全局（compat A6），供 Model3D 等旧读法兼容，
- * 同时以具名导出供新代码直接 import 取同一份表（单一数据源，不双写）。
+ * 插件只导出规格表。浏览器兼容名称由 createRuntime 和其他实例一同注册。
  * JSON 缺失时直接报错退出，禁止用过期资源静默构建。全部美术只走模型帧，
  * 不再内嵌任何位图回退资源表。
  */
@@ -23,11 +23,25 @@ function readJson<T>(file: string, label: string): T {
 }
 
 function modelSpecsPlugin(): Plugin {
-  let specs: Record<string, unknown> | null = null;
+  let specs: ModelSpecs | null = null;
+  let release = false;
   return {
     name: 'model-specs',
+    configResolved(config) {
+      release = config.command === 'build';
+    },
     buildStart() {
-      specs = readJson<Record<string, unknown>>('src/model-specs.json', '模型规格表');
+      specs = readJson<ModelSpecs>('src/model-specs.json', '模型规格表');
+      // 只给发行版附加取景数据。开发服务器热更新模型时，浏览器会重新测量。
+      if (release) {
+        for (const [key, spec] of Object.entries(specs)) {
+          try {
+            spec.framing = measureModel(spec, animSpecsFor(spec));
+          } catch (error) {
+            this.error('取景失败 ' + key + ' ' + String(error));
+          }
+        }
+      }
     },
     resolveId(id) {
       if (id === 'virtual:model-specs') return '\0virtual:model-specs';
@@ -36,10 +50,7 @@ function modelSpecsPlugin(): Plugin {
     load(id) {
       if (id !== '\0virtual:model-specs') return null;
       const s = specs ?? readJson<Record<string, unknown>>('src/model-specs.json', '模型规格表');
-      return [
-        `export const MODEL_SPECS = ${JSON.stringify(s)};`,
-        "if (typeof window !== 'undefined') window.MODEL_SPECS = MODEL_SPECS;",
-      ].join('\n');
+      return `export const MODEL_SPECS = ${JSON.stringify(s)};`;
     },
   };
 }
