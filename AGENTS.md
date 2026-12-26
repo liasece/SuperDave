@@ -14,23 +14,40 @@ super-dave/
 │  ├─ DaveTheDiver/   # 原作信息
 │  │  ├─ Design/      # 我们整理的原作设计文档
 │  │  └─ Origin/      # 从网络上收集的原作信息原文
-│  └─ CustomDesign/         # 我们的自定义需求
-├─ src/               # 源码
-│  ├─ assets/         # 资源文件
-│  ├─ styles/         # 样式
-│  └─ scripts/        # TypeScript 源码
-├─ preview/           # 开发期资源预览页（全部游戏资源 + 3D 查看/渲染导出，入口 index.html）
-├─ models/            # 3D 模型源资源（单独存放，.glb/.gltf/.obj）
-│  ├─ chars/
-│  │  ├─ dave/        # 主角戴夫模型
-│  │  │  ├─ diving    # 潜水服状态
-│  │  │  └─ daily     # 日常服装状态
-│  │  └─ ...
-│  ├─ fish/    # 角色与生物模型
-│  ├─ props/ scenes/  # 道具与场景模型
-│  └─ README.md       # 管线说明：模型源与运行时直渲染（不再导出序列帧到 src/assets/）
-└─ ...
+│  ├─ CustomDesign/    # 候选与已拍板记录分开看
+│  └─ spec/            # 包含旧版说明，查路径时核对下文
+├─ src/
+│  ├─ main.ts           # 应用入口
+│  ├─ styles/           # 样式
+│  └─ scripts/
+│     ├─ runtime/       # 持有进度，装配场景和跨场景流程
+│     ├─ features/      # 各功能维护本局状态，具体实现由上层装配
+│     ├─ progression/   # 跨场景共用规则
+│     ├─ data/          # 配置、默认状态和存档迁移
+│     ├─ platform/      # 浏览器存储等外部能力
+│     ├─ ui/            # 界面
+│     ├─ stores/        # 状态投影
+│     └─ render3d/      # 运行时模型显示
+├─ tools/render3d/
+│  ├─ model/            # 模型源
+│  ├─ models.ts         # 源文件的聚合入口
+│  └─ render.ts         # 规格清单
+├─ models/              # 供预览的导出物，职责见本目录 README
+│  ├─ chars/            # 角色
+│  ├─ fish/             # 生物
+│  ├─ scene/            # 场景
+│  └─ ui/               # 界面
+└─ preview/             # index.html 总览，model3d.html 查模型与状态
 ```
+
+定制先查[当前实现与决策来源](docs/CustomDesign/README.md#当前实现与决策来源)，再对照[已拍板记录](docs/CustomDesign/README.md#已拍板记录)。候选逐项确认，后续用户决定优先。
+
+具体入口见[开发文档](docs/development.md#修改入口)。预览与导出目录不进发布包，核对实际交付文件 `dist/dave-demo.html`。
+
+### 读旧资料时
+
+- 2026 年 12 月拆分了旧 `src/scripts/scenes/`。现在 `runtime/` 装配场景，`features/<功能>/` 分管本局状态、逻辑和视图。拆分没有更换旧存档键或版本。
+- 旧说明中的 `src/assets/`、SVG 资源表和序列帧属于早期方案。现行资源走[模型源与运行时显示](models/README.md)，预览导出物的变化不能证明交付物已更新。核验方式见[更新与验收](models/README.md#更新与验收)。
 
 ## 模型
 
@@ -48,6 +65,6 @@ super-dave/
 - 用户提出定制需求时，并且整理分析维护到 docs/CustomDesign/ 下。
 - 用户提出需求时，先看是否与已有设计冲突，及时询问用户确认。
 - 利用 Three.js 建模设计动画及美术资源，画风由渲染管线控制。
-- 工作时，直接调用工具，不要向用户说明后再调用。任务未完成时，禁止解释，直接调用工具执行任务。
+- 省略重复的工具操作播报。用户提问、重要发现、范围变化或确实需要决定时，简短说明影响，能继续的部分继续。
 - 研究、执行报告需要放置于临时文件夹。不入 git 仓库。
 - 借鉴单文件程序化游戏的工程方法时，先读 `docs/CustomDesign/jimao-single-file-technique-reference.md`。该文档只是外来案例的对照参考，不是原作事实，也不是已拍板需求，采纳任何条目都要先逐项确认。
