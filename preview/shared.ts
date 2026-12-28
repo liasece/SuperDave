@@ -36,15 +36,44 @@ import { lightStudio } from '../tools/render3d/studio.ts';
     if (n < 1024 * 1024) return (n / 1024).toFixed(1) + ' KB';
     return (n / 1024 / 1024).toFixed(2) + ' MB';
   }
-  function manifest() { return window.PREVIEW_MANIFEST || { assets: [], fish: {}, shots: [], models: [], totals: {} }; }
+  function manifest() {
+    return window.PREVIEW_MANIFEST || { assets: [], fish: {}, shots: [], models: [],
+      totals: { assets: 0, chars: 0, fish: 0, scene: 0, ui: 0, shots: 0, models: 0, bytes: 0 } };
+  }
   function assetByKey() {
-    var map = {};
+    var map = Object.create(null);
     manifest().assets.forEach(function (a) { map[a.key] = a; });
     return map;
+  }
+  function emptyAssets(host, cat) {
+    if (manifest().assets.some(function (a) { return !cat || a.cat === cat; })) return false;
+    var empty = document.createElement('div');
+    empty.className = 'empty';
+    empty.innerHTML = '暂无 SVG 资源。游戏画面使用模型实时渲染，' +
+      '<a href="model3d.html' + (cat ? '?cat=' + cat : '') + '">查看 3D 模型</a>。';
+    host.replaceChildren(empty);
+    if (document.body.dataset.page !== 'index.html') {
+      $$('.sub, .toolbar, main > .note').forEach(function (el) { el.hidden = true; });
+    }
+    return true;
+  }
+  function bindCard(el, open) {
+    el.setAttribute('role', 'button');
+    el.tabIndex = 0;
+    el.addEventListener('click', open);
+    el.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); }
+    });
   }
 
   /* ---------- 导航注入 + 页脚 ---------- */
   function buildNav() {
+    if (!window.PREVIEW_MANIFEST) {
+      var error = document.createElement('div');
+      error.className = 'note';
+      error.innerHTML = '资源清单未加载。请运行 <code>make preview</code> 生成清单，再刷新本页。';
+      $('main').prepend(error);
+    }
     var page = document.body.getAttribute('data-page') || 'index.html';
     $$('nav[data-nav]').forEach(function (nav) {
       nav.innerHTML = NAV.map(function (it) {
@@ -77,7 +106,7 @@ import { lightStudio } from '../tools/render3d/studio.ts';
     if (a.gameScale) meta += '<span>游戏内约 ' + a.gameScale.w + '×' + a.gameScale.h + 'px</span>';
     if (extraMeta) meta += extraMeta;
     el.innerHTML = imgBox(a) + '<div><div class="name">' + esc(a.name) + '</div><div class="meta">' + meta + '</div></div>';
-    el.addEventListener('click', function () { openAssetDetail(a.key); });
+    bindCard(el, function () { openAssetDetail(a.key); });
     return el;
   }
 
@@ -88,12 +117,19 @@ import { lightStudio } from '../tools/render3d/studio.ts';
     dialogEl = document.createElement('dialog');
     dialogEl.id = 'asset-dialog';
     document.body.appendChild(dialogEl);
+    dialogEl.addEventListener('close', function () { setDetailKey(null); });
     dialogEl.addEventListener('click', function (e) {
       var r = dialogEl.getBoundingClientRect();
       var inside = e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
       if (!inside) dialogEl.close();
     });
     return dialogEl;
+  }
+  function setDetailKey(key) {
+    var url = new URL(location.href);
+    if (key) url.searchParams.set('key', key);
+    else url.searchParams.delete('key');
+    try { history.replaceState(null, '', url); } catch (e) { /* file:// 下无妨 */ }
   }
   function row(k, v) { return v == null || v === '' ? '' : '<tr><th>' + esc(k) + '</th><td>' + v + '</td></tr>'; }
   function openAssetDetail(key) {
@@ -137,11 +173,12 @@ import { lightStudio } from '../tools/render3d/studio.ts';
     var copyBtn = $('[data-copy]', dlg);
     copyBtn.addEventListener('click', function () {
       var done = function () { copyBtn.textContent = '已复制 ✓'; setTimeout(function () { copyBtn.textContent = '复制资源 key'; }, 1400); };
-      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(a.key).then(done, done);
-      else done();
+      var failed = function () { copyBtn.textContent = '复制失败，请手动复制上方 key'; };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(a.key).then(done, failed);
+      else failed();
     });
     if (typeof dlg.showModal === 'function') dlg.showModal(); else dlg.setAttribute('open', '');
-    try { history.replaceState(null, '', location.pathname + '?key=' + encodeURIComponent(a.key)); } catch (e) { /* file:// 下无妨 */ }
+    setDetailKey(a.key);
   }
 
   /* ---------- 深链接：?key=fish:sardine 直接开详情 ---------- */
@@ -157,7 +194,7 @@ import { lightStudio } from '../tools/render3d/studio.ts';
     if (!inputEl || !gridEl) return;
     function apply() {
       var v = parseInt(inputEl.value, 10) || 190;
-      gridEl.style.gridTemplateColumns = 'repeat(auto-fill,minmax(' + v + 'px,1fr))';
+      gridEl.style.setProperty('--card-size', v + 'px');
     }
     inputEl.addEventListener('input', apply);
     apply();
@@ -176,7 +213,7 @@ import { lightStudio } from '../tools/render3d/studio.ts';
   window.PreviewShared = {
     lightStudio,
     $: $, $$: $$, esc: esc, fmtBytes: fmtBytes, manifest: manifest,
-    assetByKey: assetByKey, assetCard: assetCard, imgBox: imgBox,
+    assetByKey: assetByKey, assetCard: assetCard, imgBox: imgBox, emptyAssets: emptyAssets, bindCard: bindCard,
     openAssetDetail: openAssetDetail, bindZoom: bindZoom, bindImgBg: bindImgBg, stars: stars,
   };
 

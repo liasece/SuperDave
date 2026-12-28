@@ -41,6 +41,7 @@ export function createDivingOutcome(dive: OutcomeSession, deps: Pick<GamePorts, 
     dive.save.codex[id] = entry;
     if (stored > 0) dive.save.icebox[id] = (dive.save.icebox[id] || 0) + stored;
     dive.caught[id] = (dive.caught[id] || 0) + count;
+    dive.caughtMax[id] = Math.max(dive.caughtMax[id] || 0, stars);
     return entry;
   }
 
@@ -51,7 +52,6 @@ export function createDivingOutcome(dive: OutcomeSession, deps: Pick<GamePorts, 
     if (!iceboxSpace()) return 'full';
     const entry = recordFish(id, stars);
     save.carryWeight += weight;
-    dive.caughtMax[id] = Math.max(dive.caughtMax[id] || 0, stars);
     save.stats.totalCaught = (save.stats.totalCaught || 0) + 1;
     const rare = deps.data.fish[id].rarity >= 3;
     const egg = rare && dive.random() < 0.5;

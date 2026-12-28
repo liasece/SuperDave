@@ -1,25 +1,17 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue';
+import { computed, watch } from 'vue';
 import { uiProjection, type RewardFlyItem } from '../stores/ui-projection';
 import UiIcon from './UiIcon.vue';
 import type { UiIconDeps } from './ui-icon';
 
 const props = defineProps<{ deps: UiIconDeps }>();
 
-interface LandedStars {
-  flyId: number;
-  left: number;
-  top: number;
-  delay: number;
-}
-
-const landedStars = ref<LandedStars[]>([]);
-const flyHosts = ref(new Map<number, HTMLElement>());
-const started = new Set<number>();
+const flyHosts = new Map<number, HTMLElement>();
+const started = new WeakSet<RewardFlyItem>();
 
 function setFlyHost(id: number, el: Element | null): void {
-  if (el instanceof HTMLElement) flyHosts.value.set(id, el);
-  else flyHosts.value.delete(id);
+  if (el instanceof HTMLElement) flyHosts.set(id, el);
+  else flyHosts.delete(id);
 }
 
 const flies = computed(() => uiProjection.rewardFlies);
@@ -56,13 +48,13 @@ function fallbackTarget(): HTMLElement | null {
 }
 
 function startFly(fly: RewardFlyItem): void {
-  if (started.has(fly.id)) return;
-  started.add(fly.id);
-  const host = flyHosts.value.get(fly.id);
+  if (started.has(fly)) return;
+  const host = flyHosts.get(fly.id);
   if (!host) return;
+  started.add(fly);
 
   const toEl = fly.toEl ?? fallbackTarget();
-  const to = { x: fly.toX, y: fly.toY };
+  const to = logicalCenter(toEl) ?? { x: fly.toX, y: fly.toY };
   const dx = to.x - fly.fromX;
   const dy = to.y - fly.fromY;
   const arc = fly.arc;
@@ -72,25 +64,22 @@ function startFly(fly: RewardFlyItem): void {
     if (finished) return;
     finished = true;
     const idx = uiProjection.rewardFlies.findIndex((x) => x.id === fly.id);
-    if (idx >= 0) uiProjection.rewardFlies.splice(idx, 1);
+    // 切场或过期已经移除了这次飞入，不能再向新场景追加星星。
+    if (idx < 0) return;
+    uiProjection.rewardFlies.splice(idx, 1);
     const target = fly.bumpEl ?? toEl;
     if (target) {
       target.classList.add('hud-bump');
       setTimeout(() => target.classList.remove('hud-bump'), 560);
     }
     for (let i = 0; i < fly.stars; i++) {
-      landedStars.value.push({
+      uiProjection.rewardStars.push({
         flyId: fly.id,
         left: to.x - 30 + i * 16,
         top: to.y - 34,
         delay: i * 126,
       });
-      setTimeout(() => {
-        const at = landedStars.value.findIndex((s) => s.flyId === fly.id && s.delay === i * 126);
-        if (at >= 0) landedStars.value.splice(at, 1);
-      }, 600 + i * 126); // 与 CSS reward-star-pop 0.55s 对齐（原 980ms 会让星星以静态终态多停约 0.4 秒）
     }
-    started.delete(fly.id);
   };
 
   if (typeof host.animate === 'function') {
@@ -120,19 +109,13 @@ function startFly(fly: RewardFlyItem): void {
   setTimeout(finish, 1150); // 兜底 finish 对齐飞行时长 1000ms + 宽限（原 1400ms 在无 WAAPI 路径下会让节点以终态多停）
 }
 
-watch(flies, async (list) => {
-  await nextTick();
-  for (const fly of list) {
-    if (!fly.toEl) {
-      const center = logicalCenter(fallbackTarget());
-      if (center) {
-        fly.toX = center.x;
-        fly.toY = center.y;
-      }
-    }
-    startFly(fly);
-  }
-});
+// 投影用 push / splice 修改数组，监听元素变化并等本次 DOM 更新后再取落点。
+watch(() => [...flies.value], list => list.forEach(startFly), { flush: 'post' });
+
+function removeStar(star: typeof uiProjection.rewardStars[number]) {
+  const i = uiProjection.rewardStars.indexOf(star);
+  if (i >= 0) uiProjection.rewardStars.splice(i, 1);
+}
 </script>
 
 <template>
@@ -168,6 +151,7 @@ watch(flies, async (list) => {
   />
 
   <div
+    class="toast-layer"
     style="position:absolute;top:64px;left:0;right:0;z-index:80;display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none;"
   >
     <div
@@ -206,7 +190,8 @@ watch(flies, async (list) => {
   </div>
 
   <div
-    v-for="star in landedStars"
+    v-for="star in uiProjection.rewardStars"
+    @animationend="removeStar(star)"
     :key="`${star.flyId}-${star.delay}`"
     class="reward-star"
     :style="{ left: `${star.left}px`, top: `${star.top}px`, animationDelay: `${star.delay}ms` }"

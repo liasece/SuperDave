@@ -20,9 +20,9 @@
   <div id="groups"></div>
 
   <div class="note">
-    <b>尺寸从哪来</b>：游戏内尺寸由清单生成器从玩法源码解析（<code>diving.js</code> 的戴夫本体、
-    <code>restaurant.js</code> 的厨师与顾客、村庄 NPC 的基准绘制框）。改了游戏里的绘制常量后重跑
-    <code>python3 tools/preview_manifest.py</code>，本页就会跟着更新。站立戴夫主要用作对话界面的头像立绘，
+    <b>尺寸从哪来</b>：游戏内尺寸由清单生成器从玩法源码解析（<code>features/diving</code> 的戴夫本体、
+    <code>features/restaurant</code> 的厨师与顾客、村庄 NPC 的基准绘制框）。改了游戏里的绘制常量后重跑
+    <code>make preview</code>，本页就会跟着更新。站立戴夫主要用作对话界面的头像立绘，
     按界面容器的大小缩放，所以没有固定像素档，这里按 120px 高展示。
   </div>
 </main>
@@ -33,6 +33,7 @@
 <script>
 (function () {
   var S = window.PreviewShared, M = S.manifest();
+  if (S.emptyAssets(document.getElementById('groups'), 'chars')) return;
   var GROUPS = [
     ['戴夫（多状态共用同一身体档案）', 'dave_diving,dave_daily_front,dave_chef_front', '潜泳、日常立绘与帮厨三种状态；行走/站立是同一状态模型上的两段动画，见 3D 查看器的状态筛选'],
     ['寿司店相关人物', 'customer_a_daily,customer_b_daily,customer_c_daily,bancho_daily,duff_daily', '顾客三档（耐心 22–30 秒）与原作新增班乔（墨镜主厨）、达飞（金发武器商）'],
@@ -60,7 +61,7 @@
     sec.innerHTML = '<h2>' + S.esc(g[0]) + '<span class="count">' + S.esc(g[2]) + '</span></h2>';
     var grid = document.createElement('div');
     grid.className = 'grid';
-    grid.style.gridTemplateColumns = 'repeat(auto-fill,minmax(300px,1fr))';
+    grid.style.setProperty('--card-size', '300px');
     stems.forEach(function (stem) {
       var a = byKey['chars:' + stem];
       if (!a) return;
@@ -80,7 +81,7 @@
         '<div class="meta"><span class="file">' + S.esc(a.path) + '</span>' +
         '<span>' + S.esc(NOTES[stem] || '') + '</span>' +
         '<span>' + S.fmtBytes(a.bytes) + ' · ' + a.rects + ' rect · ' + a.colorCount + ' 色</span></div></div>';
-      el.addEventListener('click', function () { S.openAssetDetail(a.key); });
+      S.bindCard(el, function () { S.openAssetDetail(a.key); });
       grid.appendChild(el);
     });
     sec.appendChild(grid);

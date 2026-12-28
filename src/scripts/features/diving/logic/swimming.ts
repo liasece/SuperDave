@@ -25,7 +25,7 @@ export function createSwimming(
   return function swim(dt: number) {
     const stats = derived();
     movePlayer(dt, stats);
-    updateOxygen(dt, stats);
+    if (!dive.finished && dive.player.anim.deadT <= 0) updateOxygen(dt, stats);
     followPlayer(dt);
   };
 
@@ -99,6 +99,11 @@ export function createSwimming(
 
   function updateOxygen(dt: number, d: ReturnType<typeof derived>) {
     const atSurface = dive.player.y <= SURFACE_Y + 26;
+    // 上浮、浮标与补给都能中断缺氧。下一次缺氧重新计算宽限和首秒扣血。
+    if (atSurface || dive.player.oxygen > 0) {
+      dive.player._graceT = 0;
+      dive.oxygenTimer = 0;
+    }
     if (atSurface) {
       dive.player.oxygen = Math.min(dive.player.oxygenMax, dive.player.oxygen + PLAYER.surfaceRegen * dt);
     } else {
@@ -113,16 +118,8 @@ export function createSwimming(
           dive.oxygenTimer += dt;
           if (dive.oxygenTimer >= 1) { dive.oxygenTimer = 0; damagePlayer(1); }
         }
-      } else if (dive.player.oxygen < 15 && !dive.player._warned) {
-        dive.player._graceT = 0;
-        dive.player._warned = true;
-        /* 氧气告急唯一通道是投影层 WARNING 横幅（#46/#369）：crit 比例已在门面写入
-         * warningShow/warningText，这里不再发 toast 双通道。 */
-      } else if (dive.player.oxygen >= 15) {
-        dive.player._graceT = 0;
       }
     }
-    if (dive.player.oxygen > 30) dive.player._warned = false;
   }
 
   // 相机落点取整可以避免相邻精灵在画面上留下像素缝。

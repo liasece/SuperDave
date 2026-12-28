@@ -449,7 +449,7 @@ export const DATA: GameData = {
   tools: {
     drone: {
       name: '无人机', icon: 'ui:icon_drone', stars: 3, unlock: 'q2',
-      desc: '柯布拉任务解锁，F 切换，左键射鱼右键收物，活捉三星',
+      desc: '柯布拉任务解锁，F 切换，点击或按空格捕获无人机附近的鱼，活捉三星',
     },
     camera: { name: '相机', icon: 'ui:icon_camera', desc: '拍照模式，取景框变绿拍摄，照片入册' },
   },

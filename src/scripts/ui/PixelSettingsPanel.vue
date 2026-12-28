@@ -15,6 +15,7 @@ const sizes = computed(() => pixel.value?.sizes ?? [1, 2, 3, 4, 5]);
  * 用户直接键入时先不回填，失焦或回车才提交，避免打字中途被重渲染打断。
  * 提交后由运行端把 uiProjection.pixel.value 回写成实际粒度，watch 随即刷新输入框。 */
 const inputText = ref('');
+const invalid = ref(false);
 const isEditing = ref(false);
 
 function formatNum(n: number): string {
@@ -31,9 +32,13 @@ watch(
 
 function commitInput(): void {
   isEditing.value = false;
-  const n = Number.parseFloat(inputText.value);
-  if (Number.isFinite(n)) props.onPick(n);
-  inputText.value = formatNum(value.value);
+  const text = inputText.value.trim();
+  const n = Number(text);
+  invalid.value = !/^(?:\d+\.?\d*|\.\d+)$/.test(text) || n < 0.25 || n > 5;
+  if (!invalid.value) {
+    props.onPick(n);
+    inputText.value = formatNum(value.value);
+  }
 }
 </script>
 
@@ -61,26 +66,33 @@ function commitInput(): void {
             type="text"
             inputmode="decimal"
             placeholder="例如 1.3"
-            style="width:110px;padding:6px 10px;font-size:14px;text-align:center;"
+            style="width:110px;padding:6px 10px;font-size:16px;text-align:center;"
+            :aria-invalid="invalid"
+            @input="invalid = false"
             @focus="isEditing = true"
             @blur="commitInput"
             @keydown.enter.prevent="commitInput"
           />
           <span style="font-size:12px;opacity:0.6;">回车应用</span>
         </div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;">
+        <div class="pixel-presets" style="gap:8px;justify-content:center;">
           <button
             v-for="n in sizes"
             :key="n"
             type="button"
             :class="['btn', n === value ? 'btn-primary' : 'btn-ghost']"
-            @click="props.onPick(n)"
+            @click="invalid = false; inputText = formatNum(n); props.onPick(n)"
           >{{ formatNum(n) }}</button>
         </div>
-        <div style="text-align:center;font-size:12px;opacity:0.65;margin-top:12px;">
-          当前粒度：像素 {{ formatNum(value) }}（点数字立刻切换，输入后回车应用，点 × 关闭）
+        <div style="text-align:center;font-size:14px;margin-top:12px;">
+          <span v-if="invalid" role="alert">请输入 0.25 至 5 的数字，当前设置未变。</span>
+          <span v-else>当前粒度为 {{ formatNum(value) }}，点击数字立即应用。</span>
         </div>
       </div>
     </div>
   </div>
 </template>
+
+<style scoped>
+.pixel-presets { display: flex; flex-wrap: wrap; }
+</style>

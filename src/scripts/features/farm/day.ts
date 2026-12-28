@@ -41,11 +41,11 @@ export function advanceFarmDay(s: GameState, data: GameData): AdvanceSummary {
         const want = Math.floor(e.adults / 2);
         const add = Math.min(free, want);
         if (add > 0) {
+          // bredStar 会按当前数量补足旧档缺失的星级，不能提前给新卵补上一星。
+          const cs = bredStar(e, queries);
           e.eggs += add;
           summ.bred += add;
-          const cs = bredStar(e, queries);
           e.eggStars = (e.eggStars || []).concat(Array.from({ length: add }, () => cs));
-          ensureFishStars(e, queries);
         } else if (free === 0) {
           /* 池塘挤满时，最多 2 枚繁殖卵转入鱼卵库存，同种库存上限 9，
              防止挂机刷卵把经济打穿。 */

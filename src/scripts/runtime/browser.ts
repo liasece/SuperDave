@@ -21,21 +21,43 @@ export function bindBrowser(ports: BrowserPorts) {
   const signal = new AbortController();
   const options = { signal: signal.signal };
 
+  let pixelRatio = 0;
   function setupHiDPI(): void {
     if (!canvas || !ctx) return;
     const dpr = Math.min(2, window.devicePixelRatio || 1);
-    canvas.width = W * dpr;
-    canvas.height = H * dpr;
+    if (pixelRatio === dpr) return;
+    // 修改画布尺寸会清空已有画面。暂停、结算和打开菜单时可能一直没有下一帧。
+    const snapshot = pixelRatio ? document.createElement('canvas') : null;
+    if (snapshot) {
+      snapshot.width = canvas.width;
+      snapshot.height = canvas.height;
+      snapshot.getContext('2d')?.drawImage(canvas, 0, 0);
+    }
+    pixelRatio = dpr;
+    canvas.width = Math.round(W * dpr);
+    canvas.height = Math.round(H * dpr);
     canvas.style.width = `${W}px`;
     canvas.style.height = `${H}px`;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);
     ctx.imageSmoothingEnabled = false;
+    if (snapshot) ctx.drawImage(snapshot, 0, 0, W, H);
+  }
+
+  function watchResolution(): void {
+    // 将窗口移到另一块屏幕后，CSS 视口大小可以不变。
+    const query = matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`);
+    query.addEventListener('change', () => {
+      setupHiDPI();
+      watchResolution();
+    }, { ...options, once: true });
   }
 
   function resize(): void {
+    setupHiDPI();
     const root = document.getElementById('game-root');
     if (!root) return;
     const s = Math.min(window.innerWidth / W, window.innerHeight / H);
+    root.style.setProperty('--stage-scale', String(s));
     root.style.transform = `translate(-50%, -50%) scale(${s})`;
   }
 
@@ -49,21 +71,50 @@ export function bindBrowser(ports: BrowserPorts) {
   }
 
   const target = () => (ports.blocked() || ports.paused() ? null : controls());
+  const held = new Map<string, SceneControls>();
+  function releaseInput() {
+    held.clear();
+    controls()?.releaseInput?.();
+  }
+  // 鼠标操作常驻按钮后，空格仍用于游戏。用 Tab 选中按钮则保留原生键盘激活。
+  window.addEventListener('click', (e) => {
+    if (!e.detail || !target() || !(e.target instanceof Element)) return;
+    const button = e.target.closest('button');
+    if (button && button === document.activeElement) button.blur();
+  }, options);
   window.addEventListener(
     'keydown',
     (e) => {
+      if (e.defaultPrevented || e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.target instanceof HTMLElement) {
+        if (e.target.isContentEditable || e.target.matches('input, textarea, select')) return;
+        if (e.target.closest('button, a[href]') && (e.code === 'Space' || e.key === 'Enter')) return;
+      }
       if (ports.blocked() || ports.handleDialogKey(e)) return;
       if (e.code === 'KeyP' && !e.repeat) {
+        held.clear();
         ports.togglePause();
         return;
       }
-      target()?.onKey(e);
+      const scene = target();
+      if (!scene) return;
+      // 允许持续移动、滚动和开火，避免长按交互键反复开关面板或重复购买。
+      if (e.repeat && (held.get(e.code) !== scene || !/^(Arrow.+|Key[WASD]|PageUp|PageDown|Space)$/.test(e.code))) return;
+      held.set(e.code, scene);
+      scene.onKey(e);
     },
     options,
   );
   // 按下后打开菜单、暂停或切出窗口，松开动作仍需到达原来的场景。
-  window.addEventListener('keyup', (e) => controls()?.onKeyUp?.(e), options);
-  window.addEventListener('blur', () => controls()?.releaseInput?.(), options);
+  window.addEventListener('keyup', (e) => {
+    const scene = held.get(e.code);
+    held.delete(e.code);
+    if (scene && scene === controls()) scene.onKeyUp?.(e);
+  }, options);
+  window.addEventListener('blur', releaseInput, options);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) releaseInput();
+  }, options);
   canvas.addEventListener(
     'mousemove',
     (e) => {
@@ -81,7 +132,9 @@ export function bindBrowser(ports: BrowserPorts) {
     },
     options,
   );
-  window.addEventListener('mouseup', () => controls()?.onUp?.(), options);
+  window.addEventListener('mouseup', (e) => {
+    if (e.button === 0) controls()?.onUp?.();
+  }, options);
   canvas.addEventListener(
     'click',
     (e) => {
@@ -103,13 +156,13 @@ export function bindBrowser(ports: BrowserPorts) {
     options,
   );
   window.addEventListener('resize', resize, options);
-  setupHiDPI();
+  watchResolution();
   resize();
   return {
     ctx,
     dispose() {
       signal.abort();
-      controls()?.releaseInput?.();
+      releaseInput();
     },
   };
 }

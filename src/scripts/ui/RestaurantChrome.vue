@@ -57,6 +57,7 @@ function clickTab(tabId: string, visual: string): void {
 
 <template>
   <div v-if="chrome.visible" class="rc-root">
+    <div :inert="!!uiProjection.panel.id || uiProjection.topBar.paused">
     <header v-if="status" class="rc-top">
       <b>第 {{ chrome.day }} 晚</b>
       <span>现金 {{ yen(chrome.cash) }}</span>
@@ -118,6 +119,7 @@ function clickTab(tabId: string, visual: string): void {
         </button>
       </div>
     </nav>
+    </div>
     <div v-if="uiProjection.panel.id === 'dining' && shop" class="rc-backdrop" @click.self="props.onClose">
       <section class="rc-sheet" role="dialog" :aria-label="TAB_ICON_LABELS[chrome.tool || 'menu']">
         <button class="rc-exit" @click="props.onClose">关闭</button>
@@ -179,7 +181,7 @@ function clickTab(tabId: string, visual: string): void {
 .rc-return {height:54px; font-size:17px}
 .rc-hint {font-size:16px}
 .rc-backdrop { position:absolute; inset:0; pointer-events:auto; background:#071120a3; display:grid; place-items:center; z-index:40; }
-.rc-sheet { background:#112f43; color:white; padding:26px 32px; width:520px; max-height:76vh; overflow:auto; border-radius:16px; border:2px solid #66a2a9; box-shadow:0 16px 42px #0006; }
+.rc-sheet { background:#112f43; color:white; padding:26px 32px; width:520px; max-height:550px; overflow:auto; border-radius:16px; border:2px solid #66a2a9; box-shadow:0 16px 42px #0006; }
 .rc-sheet h2 { margin:0 0 16px; color:#ffcf67; }
 .rc-sheet p { line-height:1.7; color:#c6e0e7; }
 .rc-sheet button { margin:4px; }
@@ -242,8 +244,8 @@ function clickTab(tabId: string, visual: string): void {
 .rc-tab-locked { opacity: 0.4; cursor: not-allowed; background: rgba(20, 20, 24, 0.9); }
 .rc-badge {
   position: absolute;
-  top: -6px;
-  right: -6px;
+  top: 1px;
+  right: 1px;
   background: #e53935;
   color: #fff;
   font-size: 11px;
@@ -257,4 +259,28 @@ function clickTab(tabId: string, visual: string): void {
 }
 .rc-tab-label { font-size: 13px; font-weight: 700; letter-spacing: 2px; }
 .rc-lock { position: absolute; bottom: 4px; right: 6px; font-size: 12px; }
+
+.rc-sheet { max-width: 100%; }
+.rc-recipe span { white-space: normal; overflow-wrap: anywhere; }
+@media (max-width: 1150px), (max-height: 650px) {
+  .rc-sheet { max-height: 100%; padding: 16px; }
+}
+@media (max-aspect-ratio: 4/5) and (min-height: 520px) {
+  .rc-top { top: 54px; left: 6px; right: 6px; flex-wrap: wrap; height: auto; gap: 5px 10px; padding: 7px; font-size: 12px; }
+  .rc-top strong, .rc-top b { font-size: 14px; }
+  .rc-banner-wrap, .rc-hint { left: 6px; right: 6px; transform: none; gap: 5px; justify-content: center; }
+  .rc-banner-wrap { top: calc(50% + 28.125vw + 4px); }
+  .rc-banner-wrap button { height: 40px; padding: 2px 6px; font-size: 14px; width: auto; flex: 1; }
+  .rc-banner :deep(img) { display: none !important; }
+  .rc-hint, .rc-hint.pending { top: auto; bottom: calc(50% + 28.125vw + 4px); white-space: normal;
+    flex-wrap: wrap; padding: 6px; font-size: 13px; }
+  .rc-tabs, .rc-tabs[data-mode="service"] { padding: 6px 4px max(8px,env(safe-area-inset-bottom)); flex-wrap: wrap; gap: 4px; }
+  .rc-tabs .rc-tab, .rc-tabs[data-mode="service"] .rc-tab { min-width: 0; flex: 1; padding: 3px 0; }
+  .rc-tab-label { font-size: 12px; letter-spacing: 0; }
+  .rc-recipes { flex: 1 0 100%; display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); order: -1; gap: 4px; }
+  .rc-recipe { padding: 3px; }
+  .rc-recipe span { font-size: 12px; margin: 0; }
+  .rc-recipe :deep(img) { display: none !important; }
+}
+
 </style>

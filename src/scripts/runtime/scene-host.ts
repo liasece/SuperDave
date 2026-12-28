@@ -61,6 +61,8 @@ export function createSceneHost(stages: Stages, ports: HostPorts) {
 
   function setPaused(value: boolean) {
     if (value && !visit?.stage.canPause) return;
+    // 暂停有一段减速过程，不能在面板后面继续按住移动或加速键。
+    if (value && !paused) visit?.stage.scene.releaseInput?.();
     paused = value;
     ports.showPaused(value);
   }

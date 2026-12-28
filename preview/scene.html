@@ -31,12 +31,13 @@
 <script>
 (function () {
   var S = window.PreviewShared, M = S.manifest(), byKey = S.assetByKey();
+  if (S.emptyAssets(document.getElementById('host'), 'scene')) return;
   var ZONE_USE = {
-    bg_shallow: '浅海（0–220m）的潜水背景，见 data.js 的 zones 表',
+    bg_shallow: '浅海（0–220m）的潜水背景，见 game-data.ts 的 zones 表',
     bg_mid: '中海（220–560m）的潜水背景',
     bg_deep: '深海（560–950m）的潜水背景',
     bg_seafloor: '横向 3840×300 条带，在潜水世界底部平铺，左右边缘需要能衔接',
-    boat: '水面上的渔船，出现在出潜与氧气回复场景（diving.js 按 260×170px 绘制）',
+    boat: '水面上的渔船，出现在出潜与氧气回复场景（features/diving 按 260×170px 绘制）',
     restaurant_day: '寿司店白天的室内全景',
     restaurant_night: '寿司店夜晚营业时的室内全景，等下图滑杆对照看暖灯与窗外',
   };
@@ -91,7 +92,7 @@
     range.className = 'compare-scale';
     range.setAttribute('aria-label', '日夜对比滑杆');
     var top = box.querySelector('#cmp-top');
-    function applyCmp() { top.style.width = range.value + '%'; }
+    function applyCmp() { top.style.clipPath = 'inset(0 ' + (100 - range.value) + '% 0 0)'; }
     range.addEventListener('input', applyCmp);
     sec3.appendChild(range);
     var capRow = document.createElement('div');

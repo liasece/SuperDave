@@ -64,13 +64,18 @@ export function createSfx(): SfxApi {
     },
 
     _ensure(): AudioContext | null {
-      if (api.ctx) {
+      if (api.ctx && api.ctx.state !== 'closed') {
         api._tryResume();
         return api.ctx;
       }
       const AC = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
       if (!AC) return null;
-      api.ctx = new AC();
+      try {
+        api.ctx = new AC();
+      } catch {
+        // 浏览器可能拒绝分配音频上下文，音效失败不能打断交易或结算。
+        return null;
+      }
       return api.ctx;
     },
 

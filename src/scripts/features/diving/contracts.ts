@@ -64,7 +64,6 @@ export interface PlayerEntity {
   oxygenMax: number;
   invuln: number;
   anim: PlayerAnim;
-  _warned?: boolean;
   _graceT?: number;
 }
 

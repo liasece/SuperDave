@@ -51,7 +51,7 @@ html, body {
   left: 50%; top: 50%;
   width: 1280px; height: 720px;
   transform-origin: center center;
-  /* JS(main.js) 会按窗口尺寸覆写 transform 完成等比缩放 */
+  /* runtime/browser.ts 同步画布缩放与覆盖层使用的 --stage-scale。 */
 }
 
 #game-canvas {
@@ -686,7 +686,7 @@ html, body {
   text-shadow: 0 2px 8px rgba(0, 0, 0, 0.7); white-space: nowrap;
 }
 .reward-fly img { width: 26px; height: 26px; image-rendering: pixelated; }
-.reward-star { position: absolute; z-index: 66; pointer-events: none; color: #f5b921; font-size: 22px; animation: reward-star-pop 0.55s ease-out both; } /* 与 result-icon 同步收到 0.55s；JS 摘除时序在 EffectsLayer 同步为 600ms */
+.reward-star { position: absolute; z-index: 66; pointer-events: none; color: #f5b921; font-size: 22px; animation: reward-star-pop 0.55s ease-out both; }
 @keyframes reward-star-pop {
   0% { transform: scale(0) rotate(-40deg); opacity: 0; }
   60% { transform: scale(1.4) rotate(8deg); opacity: 1; }
@@ -755,4 +755,77 @@ html, body {
   .title-fish, .title-bubble,
   .title-buttons .btn:hover::after { animation: none; }
   .modal, .result-row { animation-duration: 0.01s; }
+}
+/* 未缩放的逻辑舞台不能撑大移动浏览器的布局视口，也不能在聚焦控件时滚动页面。 */
+body { position: fixed; inset: 0; overflow: clip; }
+button:focus-visible, .mp-slot:focus-visible { outline: 3px solid #71eaff; outline-offset: -4px; }
+.modal-close { flex-shrink: 0; }
+.modal-title { flex-shrink: 0; }
+.modal-body { min-height: 0; overflow-wrap: anywhere; }
+.modal-body > div:has(> .btn) { flex-wrap: wrap; }
+.toast { white-space: normal; overflow-wrap: anywhere; }
+
+/* 画布及命中区沿用逻辑坐标。小窗口的独立面板按视口排版，抵消父级舞台的等比缩放。 */
+@media (max-width: 1150px), (max-height: 650px) {
+  #ui-layer :is(.overlay, .title-screen, .ending-screen, .pause-panel, .dialog-advance-layer,
+      .shade, .rc-backdrop, .title-settings, .toast-layer) {
+    inset: 50% auto auto 50% !important;
+    translate: -50% -50%;
+    scale: calc(1 / var(--stage-scale, 1));
+    width: 100vw;
+    height: 100dvh;
+  }
+  #ui-layer :is(.overlay, .pause-panel, .shade, .rc-backdrop) {
+    padding: max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right))
+             max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));
+  }
+  .shade, .rc-backdrop { grid-template: minmax(0,1fr) / minmax(0,1fr); }
+  .modal, .pause-card { max-width: 100%; max-height: 100%; overflow: auto; }
+  .modal-title { font-size: 19px; padding: 9px 12px; }
+  .modal-close { width: 36px; height: 36px; }
+  .modal-body { padding: 12px; }
+  .codex-grid { grid-template-columns: repeat(auto-fit,minmax(min(148px,100%),1fr)); }
+  .dialog-box { width: min(880px,96%); max-height: 88%; overflow: auto; bottom: 5%; overflow-wrap: anywhere; }
+  .title-screen, .ending-screen {
+    overflow: auto;
+    justify-content: safe center !important;
+    gap: 12px !important;
+    text-align: center;
+  }
+  #ui-layer .title-screen { padding: 64px 16px 18px !important; }
+  .title-logo { font-size: clamp(34px, 8vw, 52px); }
+  .title-buttons { margin-top: 0; gap: 6px; flex-wrap: wrap; justify-content: center; }
+  .title-buttons .btn { padding: 10px 16px; font-size: 16px; }
+  .ending-title { font-size: clamp(24px,6vw,40px); }
+  .title-screen > *, .ending-screen > * { flex: none; }
+  .toast-layer { padding-top: 60px; }
+}
+@media (max-width: 680px) {
+  .title-sub { font-size: 15px; line-height: 1.6; letter-spacing: 1px; }
+  .title-buttons { flex-direction: column; width: min(100%,320px); }
+  .title-buttons .btn { margin: 0; min-height: 44px; }
+  #ui-layer .title-screen .route-sample { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 18px; margin: 4px 0; font-size: 14px; }
+  .title-screen small { line-height: 1.5; }
+  .modal-body:has(#pixel-size-input) .pixel-presets { display: grid; grid-template-columns: repeat(4,1fr); }
+  .pixel-presets .btn { padding: 10px 4px; }
+  .dialog-box { padding: 12px; gap: 0; }
+  .dialog-box .dialog-portrait { width: 44px !important; height: 44px !important; }
+  .dialog-text { font-size: 15px; }
+  .ending-stats { grid-template-columns: 1fr; }
+  .result-total, .result-row { flex-wrap: wrap; gap: 6px; }
+  .result-name { flex: 1 0 7em; }
+  .result-price { margin-left: auto; }
+  .modal-body .btn { margin: 0; padding: 12px 14px; }
+}
+
+/* 竖屏上下留白足够时，将常用操作移出画布，避免遮挡可点击的场景。 */
+@media (max-aspect-ratio: 4/5) and (min-height: 520px) {
+  #ui-layer :is(.settings-layer, .harbour-ui:not(.browsing), .rc-root, .dive-layer) {
+    inset: 50% auto auto 50% !important;
+    translate: -50% -50%;
+    scale: calc(1 / var(--stage-scale, 1));
+    width: 100vw;
+    height: 100dvh;
+  }
+  #ui-layer .rc-root .rc-backdrop { inset: 0 !important; translate: none; scale: none; width: auto; height: auto; }
 }

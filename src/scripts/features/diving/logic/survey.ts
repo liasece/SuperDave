@@ -15,9 +15,9 @@ export function recordStation(d: DivingSession, deps: Pick<GamePorts,'ui'|'sfx'>
   const action = surveyAt(leg.survey, run.stops);
   if (action === 'steady' && (run.steady += dt) < SAMPLE_TIME) return;
   if (action === 'lens') {
-    if (d.activeTool !== 'camera' || !d.shutter) return;
+    if (d.activeTool !== 'camera' || !d.toolPressed) return;
     // 同一次快门只给一个目标，防止浮标恰在鱼群旁边时重复写入相册。
-    d.shutter = false;
+    d.toolPressed = false;
     d.keys.Space = false;
     d.photoFlashT = .45;
   }

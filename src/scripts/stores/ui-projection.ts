@@ -224,6 +224,7 @@ export interface UiProjection {
   } | null;
   sceneFade: { active: boolean; key: number };
   rewardFlies: RewardFlyItem[];
+  rewardStars: Array<{ flyId: number; left: number; top: number; delay: number }>;
   feedbacks: FeedbackItem[];
   /** panel.S 存的是原样存档引用，写入时统一走 markRaw（见文件头注释），读出即原对象。 */
   panel: PanelState;
@@ -315,6 +316,7 @@ export const uiProjection: UiProjection = reactive({
   captureCard: null,
   sceneFade: { active: false, key: 0 },
   rewardFlies: [],
+  rewardStars: [],
   feedbacks: [],
   panel: { id: null, S: null },
   restaurantChrome: defaultRestaurantChrome(),

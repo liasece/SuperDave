@@ -188,6 +188,7 @@ export function createRestaurantGame(deps: Pick<GamePorts, 'data' | 'sfx' | 'ui'
 
     updateCustomers(dt);
     updateSeats(dt);
+    if (shop.night.closing) return;
     updateCook(clock);
     updateFx(dt);
     updateFloats(dt);

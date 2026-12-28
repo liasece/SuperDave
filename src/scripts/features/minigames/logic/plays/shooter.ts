@@ -23,9 +23,13 @@ export function createShooter({ round, endGame }: PlayContext): Play<'shoot'> {
     for (const e of state.enemies) e.y += e.vy * dt;
     state.bullets = state.bullets.filter(b => b.y > -20);
     state.enemies = state.enemies.filter(e => e.y < H + 40);
-    // 命中
+    // 子弹和目标在同一帧也只能消耗一次，统一在遍历后移除。
     for (const b of state.bullets) for (const e of state.enemies) {
-      if (Math.abs(b.x - e.x) < 30 && Math.abs(b.y - e.y) < 30) { e.dead = true; b.dead = true; round.score += 20; }
+      if (!e.dead && Math.abs(b.x - e.x) < 30 && Math.abs(b.y - e.y) < 30) {
+        e.dead = b.dead = true;
+        round.score += 20;
+        break;
+      }
     }
     state.bullets = state.bullets.filter(b => !b.dead);
     state.enemies = state.enemies.filter(e => !e.dead);

@@ -208,6 +208,9 @@ const starPriceText = computed(() => {
           <p class="mp-note">{{ slots.some(Boolean) ? '打烊后清空菜单，未用的食材留在冰柜里。' : '没有选菜时，客人可以点冰柜材料足够的所有菜。' }}</p>
           <div
             v-for="(rid, i) in slots"
+            tabindex="0"
+            @keydown.enter.self.prevent="clickSlot(i)"
+            @keydown.space.self.prevent="clickSlot(i)"
             :key="i"
             class="mp-slot"
             :class="{ active: activeSlot === i, filled: rid != null }"
@@ -314,7 +317,10 @@ const starPriceText = computed(() => {
 <style scoped>
 .mp-shell {
   width: 1120px;
-  max-width: 96vw;
+  max-width: 96%;
+  max-height: 96%;
+  display: flex;
+  flex-direction: column;
   background: #f6ecd7;
   color: #3a2a16;
   border: 3px solid #6b4a25;
@@ -334,12 +340,13 @@ const starPriceText = computed(() => {
 }
 .mp-body {
   display: grid;
-  grid-template-columns: 300px 1fr 330px;
+  grid-template-columns: 310px 1fr 330px;
   gap: 12px;
   padding: 14px;
-  min-height: 430px;
+  overflow: auto;
+  min-height: 0;
 }
-.mp-col { border: 2px solid #8a6a3d; padding: 10px; background: #fffaf0; }
+.mp-col { min-width: 0; border: 2px solid #8a6a3d; padding: 10px; background: #fffaf0; }
 .mp-col h3 { font-size: 16px; margin-bottom: 8px; text-align: center; }
 .mp-note { font-size: 11px; color: #7a5c33; margin-bottom: 8px; }
 .mp-slot {
@@ -373,7 +380,7 @@ const starPriceText = computed(() => {
   flex-direction: column;
   align-items: center;
   gap: 2px;
-  padding: 16px 6px 10px;
+  padding: 20px 4px 22px;
   background: #5d4128;
   color: #f6ecd7;
   border: 2px solid #8a6a3d;
@@ -381,7 +388,7 @@ const starPriceText = computed(() => {
   min-height: 118px;
 }
 .mp-cell.selected { border-color: #ffd84d; box-shadow: 0 0 0 2px #ffd84d inset; background: #6d5030; }
-.mp-cell.zero { opacity: 0.55; }
+.mp-cell.zero { color: #dfd1be; background: #433323; }
 .mp-lv { position: absolute; left: 6px; top: 4px; font-size: 11px; color: #ffd84d; }
 .mp-new {
   position: absolute;
@@ -394,7 +401,7 @@ const starPriceText = computed(() => {
   padding: 1px 5px;
 }
 .mp-servings { position: absolute; right: 6px; bottom: 4px; font-size: 12px; color: #ffd84d; }
-.mp-cell.zero .mp-servings { color: #9a9a9a; }
+.mp-cell.zero .mp-servings { color: #deceb7; }
 .mp-soldout { position: absolute; right: 6px; top: 4px; color: #ff5252; font-weight: 700; }
 .mp-right { background: #eceff3; color: #24303c; border-color: #5a6d80; }
 .mp-detail-head { display: flex; gap: 12px; align-items: center; background: #33475e; color: #fff; padding: 10px; margin: -10px -10px 10px; }
@@ -419,4 +426,32 @@ const starPriceText = computed(() => {
   background: #4a3320;
 }
 .mp-foot { flex: 1; font-size: 11px; color: #e8d5ae; }
+
+.mp-title, .mp-actions { flex: none; }
+.mp-mini { color: #38240c; }
+.mp-grid { grid-template-columns: repeat(3,minmax(0,1fr)); }
+.mp-left-actions .btn { padding: 10px 12px; }
+@media (max-width: 1150px), (max-height: 650px) {
+  .mp-shell { max-width: 100%; max-height: 100%; }
+  .mp-body { grid-template-columns: repeat(2,minmax(0,1fr)); padding: 8px; gap: 8px; }
+  .mp-right { grid-column: 1/-1; }
+  .mp-grid { grid-template-columns: repeat(auto-fit,minmax(90px,1fr)); }
+  .mp-slot { gap: 4px; padding: 4px; }
+  .mp-mini { min-width: 30px; height: 34px; }
+  .mp-left-actions .btn { margin: 0; flex: 1; padding: 10px 3px; font-size: 14px; }
+  .mp-title, .mp-actions { padding: 6px 12px; }
+  .mp-foot, .mp-note { font-size: 13px; }
+}
+@media (max-width: 710px) {
+  .mp-body { grid-template-columns: minmax(0,1fr); }
+  .mp-mid { order: -1; }
+  .mp-actions { justify-content: center; flex-wrap: wrap; gap: 6px; }
+  .mp-actions .btn { flex: 1; padding: 11px 4px; margin: 0; }
+  .mp-foot { flex-basis: 100%; }
+  .mp-three { gap: 10px; }
+  .mp-three span { font-size: 15px; }
+  .mp-detail-head { gap: 6px; }
+}
+@media (max-height: 400px) { .mp-foot { display:none; } }
+
 </style>

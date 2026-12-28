@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { createSceneHost } from '../src/scripts/runtime/scene-host.ts';
 import { beginDive, settleDive, settleNight } from '../src/scripts/progression/settlement.ts';
 import { createQuestRules } from '../src/scripts/progression/quests.ts';
+import { migrate } from '../src/scripts/data/migrate.ts';
+import { harbourView, sellFish } from '../src/scripts/progression/harbour.ts';
 import { DATA } from '../src/scripts/data/game-data.ts';
 import { createSave } from '../src/scripts/platform/save.ts';
 import { createDivingRenderer } from '../src/scripts/features/diving/view/renderer.ts';
@@ -340,6 +342,107 @@ const ports: GamePorts = {
   assert.ok(cash > 0);
   assert.equal(claimCodexCards(state, DATA.fish).length, 0);
   assert.equal(state.cash, cash);
+}
+
+{
+  // 旧档保留其他有效字段，即使冰柜受损或统计项缺失也能继续下潜、卖鱼和结算。
+  const old = JSON.parse('{"day":3,"upgrades":{"tank":2},"stats":{"bestNight":500},"icebox":null,"cash":"30"}');
+  const state = migrate(old, defaultState());
+  assert.deepEqual(harbourView(state, DATA).stock, []);
+  const draft = beginDive(state);
+  draft.icebox.sardine = 1;
+  const { api } = createDivingGame(ports);
+  api.start({ S: draft });
+  api.leaveDive();
+  settleDive(state, api.result!, draft);
+  sellFish(state, 'sardine', DATA, false);
+  assert.equal(state.cash, 30 + DATA.fish.sardine.price);
+  assert.equal(state.stats.dives, 1);
+  assert.equal(state.stats.bestNight, 500);
+  assert.equal(state.upgrades.tank, 2);
+}
+
+{
+  const state = defaultState();
+  state.farm.ponds[0].fish.sardine = { eggs: 0, adults: 2, stars: [2, 2] };
+  assert.equal(advanceFarmDay(state, DATA).bred, 1);
+  state.day++;
+  assert.equal(advanceFarmDay(state, DATA).hatched, 1);
+  assert.deepEqual(state.farm.ponds[0].fish.sardine.stars, [2, 2, 3], '繁殖星级应保留至孵化');
+}
+
+{
+  // 同一帧多发弹丸命中同一个目标，也只能登记一次。
+  const state = defaultState();
+  const { api, dive } = createDivingGame(ports);
+  api.start({ S: state });
+  const fish = dive.fishes[0];
+  Object.assign(fish, { x: dive.player.x, y: dive.player.y, hp: 1, id: 'sardine' });
+  dive.fishes = [fish];
+  dive.spawnCooldown = 1;
+  api.onClick(680, 200);
+  dive.harpoons.push({ ...dive.harpoons[0] });
+  api.update(1 / 120);
+  assert.equal(state.icebox.sardine, 1);
+  assert.equal(state.stats.totalCaught, 1);
+}
+
+{
+  const state = defaultState();
+  const messages: string[] = [];
+  const { api, dive } = createDivingGame({ ...ports, ui: { toast(msg) { messages.push(msg); } } });
+  state.icebox.sardine = DATA.meta.iceboxCap;
+  api.start({ S: state });
+  const fish = dive.fishes[0];
+  Object.assign(fish, { x: dive.player.x, y: dive.player.y, asleep: true, sleepT: .1 });
+  for (let i = 0; i < 12; i++) api.update(1 / 60);
+  assert.equal(messages.filter(m => m.includes('冰柜已满')).length, 1, '满仓时接近同一目标只提示一次');
+  assert.equal(fish.asleep, false, '放生后仍应醒来');
+}
+
+{
+  const state = defaultState();
+  state.quests.done.q2 = true;
+  const { api, dive } = createDivingGame(ports);
+  api.start({ S: state });
+  api.useTool('drone');
+  api.onKey({ code: 'Space' });
+  api.onKeyUp({ code: 'Space' });
+  assert.equal(dive.harpoons.length, 0, '使用无人机不会同时开火');
+  dive.dronePos.t = .5;
+  const fish = dive.fishes[0];
+  Object.assign(fish, { x: dive.dronePos.x, y: dive.dronePos.y, id: 'sardine' });
+  dive.fishes = [fish];
+  dive.spawnCooldown = 1;
+  api.update(1 / 60);
+  assert.equal(state.codex.sardine?.bestStars, 3, '短按也能触发无人机');
+}
+
+{
+  const { round, api } = createMinigamesGame(ports);
+  api.start({ S: defaultState(), id: 'space' });
+  const game = round.play?.state;
+  assert.ok(game?.control === 'shoot');
+  game.enemies.push({ x: game.px, y: game.py - 30, vy: 0, species: 'sardine' });
+  api.onKey({ code: 'Space' });
+  api.onKey({ code: 'Space' });
+  api.update(1 / 60);
+  assert.equal(round.score, 20, '同一目标不能重复得分');
+}
+
+{
+  const state = defaultState();
+  const { shop, api } = createRestaurantGame(ports);
+  api.start(state);
+  api.openBusiness();
+  shop.night.reputation = 1;
+  for (const seat of [0, 1]) {
+    shop.night.seatDirty[seat] = true;
+    shop.night.dirtyTimer[seat] = .01;
+  }
+  api.update(.02);
+  assert.equal(api.nightResult?.badReviews, 1);
+  assert.equal(api.debugState.badReviews, api.nightResult.badReviews, '打烊后同帧剩余超时不能改变结算');
 }
 
 console.log('六个玩法的独立运行、跨存档隔离和重复结算检查通过。');

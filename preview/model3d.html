@@ -7,9 +7,9 @@
 <link rel="stylesheet" href="shared.css">
 <style>
   .v3-layout { display: grid; grid-template-columns: minmax(0, 1fr) 308px; gap: 16px; align-items: start; }
-  @media (max-width: 900px) { .v3-layout { grid-template-columns: 1fr; } }
+  @media (max-width: 900px) { .v3-layout { grid-template-columns: minmax(0, 1fr); } }
   #viewport {
-    position: relative; height: 64vh; min-height: 440px; border-radius: var(--radius);
+    position: relative; height: clamp(240px, min(64vh, 90vw), 900px); border-radius: var(--radius);
     border: 1px solid var(--line); overflow: hidden; background: #0e1621;
   }
   #viewport.checker { background: repeating-conic-gradient(#1b2b3a 0% 25%, #14202c 0% 50%) 0 0 / 20px 20px; }
@@ -67,7 +67,7 @@
   .model-nav-btn:disabled { opacity: .45; cursor: default; }
   .model-nav-btn:disabled:hover { border-color: var(--line); color: var(--txt); }
   /* 第二至四级的选中信息贴在行尾：按钮本身只留文件名（体积挪到行尾信息与悬停提示里），横栏因此能多塞下几个 */
-  .row-info { color: var(--dim); font-size: 12px; white-space: nowrap; flex: 0 0 auto; }
+  .row-info { color: var(--dim); font-size: 12px; max-width: 32%; flex: 0 0 auto; }
   .row-info b { color: var(--txt); font-weight: 600; }
   #model-q { min-width: 150px; }
   .model-strip .empty-text { color: var(--dim); font-size: 12.5px; white-space: nowrap; padding: 4px 2px; }
@@ -79,6 +79,18 @@
   #load-error { display: none; border-left-color: var(--red); }
   #export-status { display: none; margin-top: 9px; }
   .anim-time { color: var(--dim); font-size: 11.5px; font-family: ui-monospace, Menlo, monospace; }
+  #model-toolbar { position: static; }
+  #viewport .fallback { overflow: auto; justify-content: safe center; }
+  @media (max-width: 760px) {
+    .model-row { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; gap: 6px; }
+    .row-info { grid-column: 1 / -1; max-width: 100%; }
+    #action-row { grid-template-columns: auto minmax(0, 1fr) auto; }
+    #action-list { grid-column: 2 / -1; }
+    #action-row input[type="range"] { width: 100%; min-width: 0; }
+    .model-strip .empty-text { white-space: normal; }
+    #model-toolbar { padding: 10px; }
+    .v3-box input[type="text"] { font-size: 16px; }
+  }
   kbd {
     background: #0b141f; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5px;
     padding: 0 6px; font-size: 11.5px; font-family: ui-monospace, Menlo, monospace; color: var(--txt);
@@ -105,8 +117,6 @@
   把 <code>.glb</code>、<code>.gltf</code> 或 <code>.obj</code> 拖进来即可旋转检查、在顶部四级筛选里按「模型类型 → 模型 → 状态 → 游戏动作」点选并播放游戏动作、切换镜头，
   最后把当前画面或整段动作渲染成 PNG 图片与序列帧雪碧图下载下来作离线对照（不要放进 <code>src/assets/</code>，正式更新走改模型源重跑构建）。
   左键拖拽旋转，滚轮缩放，右键拖拽平移；画面右下角的「自动导演」默认开启，它会绕着模型转动镜头，你一动手转动视图它就关闭，再点它即可重新开启；按 <kbd>←</kbd> / <kbd>→</kbd> 可在当前筛选的模型条里快速切换上一个、下一个模型（首尾循环）。</p>
-
-  <div class="note" id="load-error"></div>
 
   <!-- 顶部四级筛选：①模型类型（全部/角色/鱼/场景/UI）→ ②模型（该类型登记的具体模型）→
        ③状态（模型在游戏里的一种状态，如戴夫的潜泳/装备/日常/帮厨）→ ④当前模型的游戏动作。
@@ -148,6 +158,7 @@
     </div>
   </div>
 
+  <div class="note" id="load-error" role="status"></div>
   <div class="v3-layout">
     <div id="viewport">
       <button type="button" class="director-toggle on" id="btn-director" aria-pressed="true"
@@ -159,17 +170,17 @@
         <b>Three.js 没有加载出来</b>
         <span>这个页面使用本地 Three.js。请先安装项目依赖，再启动预览服务器
         （在仓库根目录运行 <code>make preview-serve</code> 后访问 <code>http://localhost:8000/preview/model3d.html</code>）。
-        联网后刷新页面即可；本页顶部的模型清单与说明不受影响。</span>
+        </span>
       </div>
     </div>
 
     <div class="v3-panel">
       <div class="v3-box">
         <h3>加载模型</h3>
-        <p>拖拽文件到左侧画布，或点下面选择文件。带外部纹理的 <code>.gltf</code> 建议先用服务器打开，
+        <p>拖拽文件到画布，或点下面选择文件。带外部纹理的 <code>.gltf</code> 建议先用服务器打开，
         保证它引用的图片能被一起读到。也可以直接在页面顶部的四级筛选里按「模型类型 → 模型 → 状态 → 游戏动作」点选已登记的模型（支持搜索与排序）。</p>
         <div class="v3-actions">
-          <label class="btn primary" for="file-input" style="cursor:pointer">选择模型文件</label>
+          <button class="btn primary" id="btn-file" type="button">选择模型文件</button>
           <input type="file" id="file-input" accept=".glb,.gltf,.obj" hidden>
           <button class="btn" id="btn-demo" type="button">看演示方块鱼</button>
         </div>
@@ -206,7 +217,7 @@
       <div class="v3-box">
         <h3>渲染导出图片 / 序列帧</h3>
         <p>按当前镜头把画面渲染下来作离线对照。导整段动作时，当前动作是 GLTF 片段就逐帧导出该片段，
-        没有可用动作才绕竖轴转一圈导出一组旋转帧；结果是一张横向拼好的雪碧图 PNG，下载后请不要放进
+        没有可用动作才绕竖轴转一圈导出一组旋转帧；结果是一张按行排列的雪碧图 PNG，下载后请不要放进
         <code>src/assets/</code>——正式更新走改模型源后重跑 <code>make pipeline</code>。</p>
         <p>帧率</p>
         <select id="exp-fps">
@@ -256,11 +267,11 @@
 <script src="manifest.js"></script>
 <script src="shared.js"></script>
 <script>
-  /* 本地模块加载失败兜底：模块加载成功时这里会被置位，8 秒还没置位就把故障说明亮出来。 */
-  window.__p3dReady = false;
-  setTimeout(function () {
-    if (!window.__p3dReady) document.getElementById('cdn-fallback').style.display = 'flex';
-  }, 8000);
+  var fallback = document.getElementById('cdn-fallback');
+  var viewerControls = document.querySelectorAll('#model-toolbar, .v3-panel, #btn-director');
+  function lockViewer(locked) { viewerControls.forEach(function (el) { el.inert = locked; }); }
+  lockViewer(true);
+  var fallbackTimer = setTimeout(function () { fallback.style.display = 'flex'; }, 8000);
 </script>
 <script type="module">
 import * as THREE from 'three';
@@ -268,12 +279,20 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
 
-window.__p3dReady = true;
+clearTimeout(fallbackTimer);
+fallback.style.display = 'none';
 var viewport = document.getElementById('viewport');
 var S = window.PreviewShared;
 var M = S.manifest();
 
-var renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+try {
+  var renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+} catch (err) {
+  fallback.textContent = '无法启动 WebGL。请检查浏览器硬件加速设置，或换用支持 WebGL 的浏览器。';
+  fallback.style.display = 'flex';
+  throw err;
+}
+lockViewer(false);
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 viewport.appendChild(renderer.domElement);
@@ -290,7 +309,7 @@ controls.autoRotateSpeed = 1.4;
 /* 自动导演 = OrbitControls 的 autoRotate（绕模型匀速转圈），不另造运镜脚本：
    默认开启，用户在画布上转动视图即接管镜头并关闭导演，之后再点画布右下角开关重新开启；
    侧栏「自动旋转」复选框是同一状态的另一个入口，两处共用 setDirector 同步；
-   导出期间临时关 autoRotate 由 beginExport/restore 单独接管，导演开关状态不因此改变。 */
+   导出期间暂停 tick 更新，导演开关状态不变。 */
 var directorBtn = document.getElementById('btn-director');
 var rotateCheckbox = document.getElementById('opt-rotate');
 function setDirector(on) {
@@ -335,13 +354,14 @@ var currentStem = 'demo';    // 导出文件名前缀，取自模型文件名
 var clock = new THREE.Clock();
 
 /* 导出器已把每个模型的动作写到自己的 GLB，预览直接使用文件内的片段。 */
-var mixer = null, actions = {}, activeAction = null, activeClip = null;
+var mixer = null, actions = Object.create(null), activeAction = null, activeClip = null;
 var playing = false, scrubbing = false, exportBusy = false;
 var activeKind = null, actionEntries = [];
 function resize() {
-  var r = viewport.getBoundingClientRect();
-  renderer.setSize(Math.max(1, r.width), Math.max(1, r.height));
-  camera.aspect = r.width / Math.max(1, r.height);
+  if (exportBusy) return;
+  var w = Math.max(1, viewport.clientWidth), h = Math.max(1, viewport.clientHeight);
+  renderer.setSize(w, h);
+  camera.aspect = w / h;
   camera.updateProjectionMatrix();
 }
 window.addEventListener('resize', resize);
@@ -375,9 +395,10 @@ function downloadBlob(blob, name) {
 
 function disposeNode(node) {
   node.traverse(function (o) {
+    if (o.skeleton) o.skeleton.dispose();
     if (o.geometry) o.geometry.dispose();
     if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(function (m) {
-      if (m.map) m.map.dispose();
+      Object.values(m).forEach(function (value) { if (value && value.isTexture) value.dispose(); });
       m.dispose();
     });
   });
@@ -471,6 +492,7 @@ function renderActionBar() {
 }
 function updateAnimUI() {
   var has = !!activeKind;
+  document.getElementById('action-row').style.display = has ? '' : 'none';
   animRange.disabled = !has;
   playBtn.disabled = !has;
   playBtn.textContent = playing ? '暂停' : '播放';
@@ -484,6 +506,7 @@ function updateAnimUI() {
     if (actionInfoEl) actionInfoEl.innerHTML = '无可用动作';
   }
   renderActionBar();
+  centerSelection(actionListEl);
 }
 function playClip(name) {
   if (!mixer) return;
@@ -498,16 +521,21 @@ function playClip(name) {
     playing = true;
     activeKind = 'clip';
   }
+  animRange.value = '0';
   updateAnimUI();
+  updateStats(document.getElementById('st-source').textContent);
 }
 function selectAction(en) { playClip(en.name); }
 function setupActions(animations, root) {
-  mixer = null; actions = {}; activeAction = null; activeClip = null; playing = false;
+  scrubbing = false;
+  mixer = null; actions = Object.create(null); activeAction = null; activeClip = null; playing = false;
   activeKind = null; actionEntries = [];
   if (animations && animations.length && root) {
     mixer = new THREE.AnimationMixer(root);
     animations.forEach(function (clip, i) {
       var nm = clip.name || ('片段 ' + (i + 1));
+      while (actions[nm]) nm += ' (' + (i + 1) + ')';
+      clip.name = nm;
       actions[nm] = mixer.clipAction(clip);
       actionEntries.push({ kind: 'clip', name: nm });
     });
@@ -520,7 +548,9 @@ playBtn.addEventListener('click', function () {
   playBtn.textContent = playing ? '暂停' : '播放';
 });
 animRange.addEventListener('pointerdown', function () { scrubbing = true; });
-window.addEventListener('pointerup', function () { scrubbing = false; });
+['pointerup', 'pointercancel', 'blur'].forEach(function (name) {
+  window.addEventListener(name, function () { scrubbing = false; });
+});
 animRange.addEventListener('input', function () {
   var v = parseFloat(animRange.value) || 0;
   if (!mixer || !activeAction) return;
@@ -556,33 +586,48 @@ function setCurrent(obj, label, animations, stem) {
 /* 每次加载递增序号：快速连按 ←/→（或连点模型条）时，后发的请求先到、先到的迟到回调必须丢弃，
    否则慢模型会覆盖当前模型、高亮也会错位。演示模型与 2D 贴图平面同样走这道门。 */
 var loadSeq = 0;
-function loadFromURL(url, label) {
-  var seq = ++loadSeq;
-  markActiveModel(url, true);   // 清单里点选的同步高亮并横向滚到可见区；本地文件 blob / 路径加载匹配不到任何清单项，等于清高亮
-  showModelInfo(url, label || url);
-  var lower = url.toLowerCase().split(/[?#]/)[0];
-  var stem = stemOf(url);
-  function onErr(err) {
-    if (seq !== loadSeq) return;   // 已被更新的请求取代，迟到的失败不打扰当前模型
-    showError('无法读取 ' + url + '（' + (err && err.message ? err.message : '未知错误') + '）');
+var displayedSrc = null;
+function setLoading(on) {
+  viewport.setAttribute('aria-busy', String(on));
+  document.getElementById('action-row').inert = on;
+  document.getElementById('btn-export-frame').disabled = on;
+  document.getElementById('btn-export-seq').disabled = on;
+  if (on) {
+    hideError();
+    modelInfoEl.textContent = '正在加载…';
   }
-  if (lower.endsWith('.obj')) {
-    new OBJLoader().load(url, function (obj) {
-      if (seq !== loadSeq) { disposeNode(obj); return; }
-      setCurrent(obj, label || url, [], stem);
-    }, undefined, onErr);
-  } else {
-    new GLTFLoader().load(url, function (gltf) {
-      if (seq !== loadSeq) { disposeNode(gltf.scene); return; }
-      setCurrent(gltf.scene, label || url, gltf.animations || [], stem);
-    }, undefined, onErr);
+}
+async function loadFromURL(url, label, fileName) {
+  // 文件选择器产生的 blob 地址没有扩展名。格式、显示和导出名称来自原文件名。
+  var seq = ++loadSeq;
+  var name = fileName || url;
+  var src = fileName ? null : url;
+  markActiveModel(src, true);
+  setLoading(true);
+  try {
+    var isObj = /\.obj$/i.test(fileName || url.split(/[?#]/)[0]);
+    var result = await (isObj ? new OBJLoader() : new GLTFLoader()).loadAsync(url);
+    var root = isObj ? result : result.scene;
+    if (!root || !root.children.length) throw new Error('没有可显示的模型');
+    if (seq !== loadSeq) { disposeNode(root); return; }
+    setCurrent(root, label || name, result.animations || [], stemOf(name));
+    displayedSrc = src;
+    syncModelURL(src);
+  } catch (err) {
+    if (seq !== loadSeq) return;
+    markActiveModel(displayedSrc, true);
+    showError('无法读取 ' + name + '（' + err.message + '）。');
+  } finally {
+    if (fileName) URL.revokeObjectURL(url);
+    if (seq === loadSeq) {
+      setLoading(false);
+      showModelInfo(displayedSrc, document.getElementById('st-source').textContent);
+    }
   }
 }
 function loadFile(file) {
-  if (!file) return;
-  var url = URL.createObjectURL(file);
-  loadFromURL(url, file.name + '（本地文件）');
-  setTimeout(function () { URL.revokeObjectURL(url); }, 120000);
+  if (!file || exportBusy) return;
+  loadFromURL(URL.createObjectURL(file), file.name + '（本地文件）', file.name);
 }
 
 /* ---------- 演示模型：用方盒子拼一条像素风的鱼，保证没有模型文件时本页也有东西可看 ---------- */
@@ -622,11 +667,16 @@ function demoFish() {
 setCurrent(demoFish(), '演示模型（程序化方块鱼）', [], 'demo');
 
 /* ---------- UI 接线 ---------- */
+document.getElementById('btn-file').addEventListener('click', function () { document.getElementById('file-input').click(); });
 document.getElementById('file-input').addEventListener('change', function (e) {
   loadFile(e.target.files && e.target.files[0]);
+  e.target.value = '';
 });
 document.getElementById('btn-demo').addEventListener('click', function () {
   loadSeq++;   // 作废还没回来的模型请求，演示模型立刻接管画布
+  displayedSrc = null;
+  setLoading(false);
+  syncModelURL(null);
   markActiveModel(null);
   showModelInfo(null, '演示模型（方块鱼）');
   setCurrent(demoFish(), '演示模型（程序化方块鱼）', [], 'demo');
@@ -634,6 +684,7 @@ document.getElementById('btn-demo').addEventListener('click', function () {
 document.getElementById('btn-url').addEventListener('click', function () {
   var v = document.getElementById('url-input').value.trim();
   if (v) loadFromURL(v, v);
+  else showError('请先输入模型路径。');
 });
 rotateCheckbox.addEventListener('change', function (e) { setDirector(e.target.checked); });
 document.getElementById('opt-wireframe').addEventListener('change', function (e) { applyWireframe(e.target.checked); });
@@ -671,7 +722,7 @@ var CAM_DIRS = {
 };
 document.getElementById('cam-presets').addEventListener('click', function (e) {
   var btn = e.target.closest('[data-cam]');
-  if (btn && CAM_DIRS[btn.dataset.cam]) setCamDir(CAM_DIRS[btn.dataset.cam]);
+  if (btn && CAM_DIRS[btn.dataset.cam]) { setDirector(false); setCamDir(CAM_DIRS[btn.dataset.cam]); }
 });
 function resetCam() { var r = rootObject(); if (r) frameObject(r); }
 document.getElementById('btn-reset-cam').addEventListener('click', resetCam);
@@ -679,12 +730,16 @@ document.getElementById('btn-reset-cam').addEventListener('click', resetCam);
    逻辑与模型条首尾按钮共用 stepModel（定义在模型条接线处，本监听在其后注册故可直接调用）；
    输入框、搜索框、下拉与长按重复时不触发，避免改数值时误切模型。 */
 window.addEventListener('keydown', function (e) {
+  if (exportBusy || e.defaultPrevented || e.isComposing || e.metaKey || e.ctrlKey || e.altKey) return;
   var tag = document.activeElement && document.activeElement.tagName;
   if (/INPUT|SELECT|TEXTAREA/.test(tag || '')) return;
   if (e.key === 'r' || e.key === 'R') { resetCam(); return; }
   if (e.repeat) return;
-  if (e.key === 'ArrowLeft') { e.preventDefault(); stepModel(-1); }
-  else if (e.key === 'ArrowRight') { e.preventDefault(); stepModel(1); }
+  if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+  e.preventDefault();
+  var dir = e.key === 'ArrowLeft' ? -1 : 1;
+  if (stateRowEl.style.display !== 'none' && visibleStateButtons().length >= 2) stepState(dir);
+  else stepModel(dir);
 });
 
 /* 拖拽加载 */
@@ -747,22 +802,22 @@ function showModelInfo(src, label) {
     ? '选中 <b>' + S.esc(m.stem) + '</b> · ' + S.fmtBytes(m.bytes)
     : '选中 <b>' + S.esc(label || src || '') + '</b>';
 }
+function centerSelection(strip) {
+  var hit = strip.querySelector('.on');
+  if (!hit) return;
+  var stripRect = strip.getBoundingClientRect();
+  var btnRect = hit.getBoundingClientRect();
+  strip.scrollLeft += btnRect.left - stripRect.left - (stripRect.width - btnRect.width) / 2;
+}
 function markActiveModel(src, scroll) {
   activeModelSrc = src || null;
-  if (typeof renderStateBar === 'function') renderStateBar();
-  if (!modelListEl) return;   // 初始化演示模型时模型条还没建好，高亮晚一步由 renderModelList 按 activeModelSrc 补
-  var hit = null;
-  Array.prototype.forEach.call(modelListEl.querySelectorAll('[data-src]'), function (btn) {
-    var on = !!src && btn.dataset.src === src;
-    btn.classList.toggle('on', on);
-    if (on) hit = btn;
+  var entry = M.models.find(function (m) { return m.src === src; });
+  modelState.char = entry && entry.cat === 'chars' ? charOf(entry.stem) : '';
+  renderStateBar();
+  modelListEl.querySelectorAll('button').forEach(function (btn) {
+    btn.classList.toggle('on', btn.dataset.char ? btn.dataset.char === modelState.char : btn.dataset.src === src);
   });
-  if (hit && scroll) {
-    // 只横向滚模型条本身，不用 scrollIntoView 以免整页一起跳
-    var stripRect = modelListEl.getBoundingClientRect();
-    var btnRect = hit.getBoundingClientRect();
-    modelListEl.scrollLeft += btnRect.left - stripRect.left - (stripRect.width - btnRect.width) / 2;
-  }
+  if (scroll) centerSelection(modelListEl);
 }
 /* 第三级「状态」筛选：模型命名为 <物体名>_<状态名>，状态即物体在游戏里的一种形态/用途
    （戴夫的潜泳/装备/日常/帮厨，配角的日常，以及正面立绘 *_front 这类朝向状态）。
@@ -782,7 +837,7 @@ function charModels() {
   return (M.models || []).filter(function (m) { return m.cat === 'chars'; });
 }
 function charGroups() {
-  var seen = {};
+  var seen = Object.create(null);
   var order = [];
   charModels().forEach(function (m) {
     var c = charOf(m.stem);
@@ -796,37 +851,27 @@ function charGroups() {
 var stateListEl = document.getElementById('state-list');
 var stateInfoEl = document.getElementById('state-selected-info');
 var stateRowEl = document.getElementById('state-row');
-function currentCharId() {
-  if (modelState.char) return modelState.char;
-  var m = null;
-  (M.models || []).forEach(function (x) { if (activeModelSrc && x.src === activeModelSrc) m = x; });
-  return m ? charOf(m.stem) : '';
-}
-/* 同步深链接：所有参数都从当前 modelState 与目标模型派生，集中一处避免各行点击各自拼字符串漏参数 */
-function syncModelURL(m) {
+function syncModelURL(src) {
   try {
-    var qs = '?model=' + encodeURIComponent(m.src);
-    if (modelState.cat && modelState.cat !== 'all') qs += '&cat=' + encodeURIComponent(modelState.cat);
-    if (modelState.cat === 'chars' && modelState.char) qs += '&char=' + encodeURIComponent(modelState.char);
-    history.replaceState(null, '', location.pathname + qs);
+    var url = new URL(location.href);
+    if (src) url.searchParams.set('model', src);
+    else url.searchParams.delete('model');
+    url.searchParams.set('cat', modelState.cat);
+    url.searchParams.delete('char');
+    if (modelState.q) url.searchParams.set('q', modelState.q);
+    else url.searchParams.delete('q');
+    url.searchParams.set('sort', modelState.sort);
+    history.replaceState(null, '', url);
   } catch (e) { /* file:// 下无妨 */ }
 }
 function renderStateBar() {
   if (!stateListEl || !stateRowEl) return;
-  var cid = modelState.cat === 'chars' ? modelState.char : '';
+  var cid = modelState.cat === 'chars' && !modelState.q ? modelState.char : '';
   var groups = charGroups();
-  var show = modelState.cat === 'chars' && !!cid;
-  stateRowEl.style.display = show ? '' : 'none';
-  updateModelNavButtons();
-  if (!show) return;
-  var g = null;
-  groups.forEach(function (x) { if (x.id === cid) g = x; });
+  var g = groups.find(function (group) { return group.id === cid; });
+  stateRowEl.style.display = g ? '' : 'none';
   stateListEl.innerHTML = '';
-  if (!g) {
-    stateListEl.innerHTML = '<span class="empty-text">角色「' + S.esc(cid) + '」没有登记状态模型</span>';
-    if (stateInfoEl) stateInfoEl.innerHTML = '';
-    return;
-  }
+  if (!g) { updateModelNavButtons(); return; }
   g.models.slice().sort(function (a, b) { var oa = CHAR_STATE_ORDER.indexOf(stateOf(a.stem)), ob = CHAR_STATE_ORDER.indexOf(stateOf(b.stem)); return (oa < 0 ? 99 : oa) - (ob < 0 ? 99 : ob); }).forEach(function (m) {
     var st = stateOf(m.stem);
     var btn = document.createElement('button');
@@ -837,10 +882,11 @@ function renderStateBar() {
     btn.title = m.rel + ' · ' + S.fmtBytes(m.bytes);
     btn.addEventListener('click', function () {
       loadFromURL(m.src, m.rel);
-      syncModelURL(m);
     });
     stateListEl.appendChild(btn);
   });
+  centerSelection(stateListEl);
+  updateModelNavButtons();
   if (stateInfoEl) {
     var cur = null;
     g.models.forEach(function (x) { if (x.src === activeModelSrc) cur = x; });
@@ -856,6 +902,7 @@ function renderModelList() {
   var models = M.models || [];
   modelListEl.innerHTML = '';
   if (!models.length) {
+    updateModelNavButtons();
     modelListEl.innerHTML = '<span class="empty-text">还没有登记模型文件。把模型放进根目录 <code>models/</code> 的对应类别子目录，运行 <code>node tools/preview_manifest.ts</code> 后刷新页面，这里就会出现横向模型条。</span>';
     modelCountEl.textContent = '';
     return;
@@ -870,41 +917,13 @@ function renderModelList() {
   if (modelState.sort === 'bytes') list.sort(function (x, y) { return y.bytes - x.bytes; });
   else if (modelState.sort === 'name') list.sort(function (x, y) { return x.stem.localeCompare(y.stem); });
   else list.sort(function (x, y) { return (x.cat + x.stem).localeCompare(y.cat + y.stem); });
-  var isChars = modelState.cat === 'chars';
-  // 深链接只给了 ?model= 没带 char 时，按当前模型所属物体预选，避免画布是配角、筛选却停在戴夫
-  if (isChars && !modelState.char) {
-    var pre = currentCharId();
-    if (pre) modelState.char = pre;
-  }
-  if (isChars) {
-    // 未选物体：按物体分组，只渲染物体按钮（戴夫/配角各一枚），状态模型不在此行平铺。
+  // 搜索时直接列出匹配的文件，避免状态行接管方向键或零结果回退到所有角色。
+  if (modelState.cat === 'chars' && !modelState.q) {
     var groups = charGroups();
-    if (modelState.q) {
-      // 搜索命中具体状态文件时，把命中的状态模型直接列出来并可点选，搜不到时回退到物体列表
-      var hitList = list.filter(function (m) { return m.cat === 'chars'; }).slice().sort(function (a, b) { return a.stem.localeCompare(b.stem); });
-      if (hitList.length) {
-        hitList.forEach(function (m) {
-          var btn = document.createElement('button');
-          btn.type = 'button';
-          btn.className = 'btn model-chip' + (m.src === activeModelSrc ? ' on' : '');
-          btn.dataset.src = m.src;
-          btn.textContent = (CHAR_STATE_LABELS[stateOf(m.stem)] || m.stem) + ' · ' + m.stem;
-          btn.title = m.rel + ' · ' + S.fmtBytes(m.bytes);
-          btn.addEventListener('click', function () {
-            var cid = charOf(m.stem);
-            if (cid) modelState.char = cid;
-            loadFromURL(m.src, m.rel);
-            syncModelURL(m);
-            renderModelChips();
-            renderModelList();
-          });
-          modelListEl.appendChild(btn);
-        });
-        modelCountEl.textContent = '显示 ' + hitList.length + ' / ' + models.length;
-        renderStateBar();
-        updateModelNavButtons();
-        return;
-      }
+    if (modelState.sort === 'name') groups.sort(function (a,b) { return a.id.localeCompare(b.id); });
+    if (modelState.sort === 'bytes') {
+      var size = function (g) { return g.models.reduce(function (sum, m) { return sum + m.bytes; }, 0); };
+      groups.sort(function (a,b) { return size(b) - size(a); });
     }
     groups.forEach(function (grp) {
       var btn = document.createElement('button');
@@ -916,17 +935,15 @@ function renderModelList() {
       btn.title = '在第三行「状态」里切换它的 ' + grp.models.map(function (m) { return CHAR_STATE_LABELS[stateOf(m.stem)] || stateOf(m.stem); }).join('、');
       btn.addEventListener('click', function () {
         modelState.char = grp.id;
-        renderModelChips();
-        renderModelList();
-        var cur = stateListEl.querySelector('[data-src="' + (window.CSS && CSS.escape ? CSS.escape(activeModelSrc || '') : (activeModelSrc || '').replace(/"/g, '')) + '"]');
-        if (!cur) cur = stateListEl.querySelector('[data-src]');
+        renderStateBar();
+        var cur = stateListEl.querySelector('.on') || stateListEl.querySelector('[data-src]');
         if (cur) cur.click();
       });
       modelListEl.appendChild(btn);
     });
-    modelCountEl.textContent = '显示 ' + groups.length + ' 个角色 · 共 ' + models.length;
+    modelCountEl.textContent = '显示 ' + groups.length + ' 个角色 · ' + list.length + ' 个模型';
     renderStateBar();
-    updateModelNavButtons();
+    centerSelection(modelListEl);
     return;
   }
   if (!list.length) {
@@ -941,13 +958,12 @@ function renderModelList() {
     btn.title = m.rel + ' · ' + S.fmtBytes(m.bytes);
     btn.addEventListener('click', function () {
       loadFromURL(m.src, m.rel);
-      syncModelURL(m);
     });
     modelListEl.appendChild(btn);
   });
   modelCountEl.textContent = '显示 ' + list.length + ' / ' + models.length;
   renderStateBar();
-  updateModelNavButtons();
+  centerSelection(modelListEl);
 }
 /* 快速步进：步进范围就是当前筛选、搜索与排序之后的可见模型条（按钮节点顺序即显示顺序），
    与 chips 高亮同一份真值；当前模型不在可见条内（演示模型/本地文件/路径加载/筛选把它过滤掉）时，
@@ -959,7 +975,7 @@ var modelNextBtn = document.getElementById('btn-model-next');
 var modelPrevPanelBtn = document.getElementById('btn-prev-model');
 var modelNextPanelBtn = document.getElementById('btn-next-model');
 function visibleModelButtons() {
-  return Array.prototype.slice.call(modelListEl.querySelectorAll('[data-src]'));
+  return Array.from(modelListEl.querySelectorAll('button'));
 }
 var statePrevBtn = document.getElementById('btn-state-prev');
 var stateNextBtn = document.getElementById('btn-state-next');
@@ -982,19 +998,15 @@ function updateModelNavButtons() {
     stateNextBtn.disabled = s < 2;
     statePrevBtn.title = s >= 2 ? '上一个状态（←）' : '该角色只有一个状态';
     stateNextBtn.title = s >= 2 ? '下一个状态（→）' : '该角色只有一个状态';
-    // 状态步进接管方向键、模型条只剩单枚徽标时，信息面板的模型步进按钮也要置灰，避免点下去无动作
-    if (modelPrevPanelBtn) modelPrevPanelBtn.disabled = n < 2 || (stateRowEl && stateRowEl.style.display !== 'none' && s >= 2);
-    if (modelNextPanelBtn) modelNextPanelBtn.disabled = n < 2 || (stateRowEl && stateRowEl.style.display !== 'none' && s >= 2);
   }
 }
 /* 状态步进与模型步进是同一套逻辑，只是载体从模型条换成状态行：当前状态不在可见条内时
    → 取第一个、← 取最后一个，之后逐个前进或后退并在首尾循环，同样触发目标按钮的 click。 */
 function stepInStrip(listEl, dir) {
   if (!listEl) return;
-  var btns = Array.prototype.slice.call(listEl.querySelectorAll('[data-src]'));
+  var btns = Array.from(listEl.querySelectorAll('button'));
   if (btns.length < 2) return;
-  var idx = -1;
-  btns.forEach(function (b, i) { if (b.dataset.src === activeModelSrc) idx = i; });
+  var idx = btns.findIndex(function (b) { return b.classList.contains('on'); });
   var nextIdx = idx < 0
     ? (dir > 0 ? 0 : btns.length - 1)
     : (idx + dir + btns.length) % btns.length;
@@ -1003,15 +1015,7 @@ function stepInStrip(listEl, dir) {
 function stepState(dir) { stepInStrip(stateListEl, dir); }
 if (statePrevBtn) statePrevBtn.addEventListener('click', function () { stepState(-1); });
 if (stateNextBtn) stateNextBtn.addEventListener('click', function () { stepState(1); });
-function stepModel(dir) {
-  // 状态行可见时方向键改步进状态（第三级），与模型条同键分工；角色已选物体时模型条只剩单枚徽标，
-  // 继续步进模型无意义，故让位给状态。非角色类型状态行隐藏，方向键回到模型步进。
-  if (stateRowEl && stateRowEl.style.display !== 'none' && visibleStateButtons().length >= 2) {
-    stepState(dir);
-    return;
-  }
-  stepInStrip(modelListEl, dir);
-}
+function stepModel(dir) { stepInStrip(modelListEl, dir); }
 if (modelPrevBtn) modelPrevBtn.addEventListener('click', function () { stepModel(-1); });
 if (modelNextBtn) modelNextBtn.addEventListener('click', function () { stepModel(1); });
 if (modelPrevPanelBtn) modelPrevPanelBtn.addEventListener('click', function () { stepModel(-1); });
@@ -1020,25 +1024,9 @@ modelChipsEl.addEventListener('click', function (e) {
   var btn = e.target.closest('[data-mcat]');
   if (!btn) return;
   modelState.cat = btn.dataset.mcat;
-  if (modelState.cat === 'chars') {
-    var groups0 = charGroups();
-    if (!groups0.some(function (g) { return g.id === modelState.char; })) {
-      modelState.char = groups0.length ? groups0[0].id : '';
-    }
-  } else {
-    modelState.char = '';
-  }
   renderModelChips();
   renderModelList();
-  // 切类型时自动定位到该类型下的第一个目标模型：
-  // - 非角色类型：按当前搜索与排序取模型条第一个按钮直接点它；
-  // - 角色类型：第二级物体列表常驻，第三级状态行点该物体第一枚状态（戴夫首位即潜泳），
-  //   这样「类型 → 模型 → 状态 → 动作」四级链条在切换类型时也一次走通；
-  // 复用按钮的加载逻辑（高亮、横向滚回首位、同步 ?model=，并由 setupActions 回到该模型第一个动作）；
-  // 当前筛选没有结果时不换画布里的模型，只把横条滚回开头。
-  var first = modelState.cat === 'chars'
-    ? (stateListEl ? stateListEl.querySelector('[data-src]') : null)
-    : modelListEl.querySelector('[data-src]');
+  var first = modelListEl.querySelector('button');
   if (first) first.click();
   else if (modelListEl) modelListEl.scrollLeft = 0;
 });
@@ -1053,6 +1041,11 @@ showModelInfo(activeModelSrc, activeModelSrc ? '' : '演示模型（方块鱼）
 /* 2D 美术贴平面 */
 var svgSelect = document.getElementById('svg-select');
 var svgAssets = M.assets.filter(function (a) { return a.cat === 'fish' || a.cat === 'chars'; });
+if (!svgAssets.length) {
+  svgSelect.parentElement.querySelector('p:last-of-type').hidden = true;
+  svgSelect.hidden = true;
+  document.getElementById('btn-svg').hidden = true;
+}
 svgSelect.innerHTML = svgAssets.map(function (a) {
   return '<option value="' + S.esc(a.key) + '">' + S.esc(a.name) + '（' + S.esc(a.key) + '）</option>';
 }).join('');
@@ -1060,11 +1053,15 @@ document.getElementById('btn-svg').addEventListener('click', function () {
   var a = S.assetByKey()[svgSelect.value];
   if (!a) return;
   var seq = ++loadSeq;   // 贴图同样登记加载序号：切换后迟到的贴图回调不得把已选回的模型顶掉
+  setLoading(true);
   new THREE.TextureLoader().load(a.src, function (tex) {
     if (seq !== loadSeq) { tex.dispose(); return; }
     tex.colorSpace = THREE.SRGBColorSpace;
     if (svgPlane) { scene.remove(svgPlane); disposeNode(svgPlane); svgPlane = null; }
     if (current) { scene.remove(current); disposeNode(current); current = null; }
+    displayedSrc = null;
+    setLoading(false);
+    syncModelURL(null);
     markActiveModel(null);
     showModelInfo(null, a.name + ' · 贴图 ' + a.key);
     currentStem = a.stem;
@@ -1078,135 +1075,95 @@ document.getElementById('btn-svg').addEventListener('click', function () {
     updateStats(a.name + ' · 贴图 ' + a.key);
     hideError();
   }, undefined, function () {
+    if (seq !== loadSeq) return;
+    setLoading(false);
+    markActiveModel(displayedSrc, true);
+    showModelInfo(displayedSrc, document.getElementById('st-source').textContent);
     showError('贴图 ' + a.key + ' 读取失败。若你在双击打开页面（file://），浏览器会拦截跨本地文件的贴图，请改用 make preview-serve。');
   });
 });
 
 /* ---------- 渲染导出 ---------- */
-function wantTransparent() { return document.getElementById('exp-transparent').checked; }
-function beginExport() {
-  // 返回恢复函数：导出期间关自动旋转、按勾选切透明底，结束后全部还原
-  var prevBg = scene.background;
-  var wasRotate = controls.autoRotate;
-  controls.autoRotate = false;
-  if (wantTransparent()) {
-    scene.background = null;
-    renderer.setClearColor(0x000000, 0);
-  }
-  return function restore() {
-    scene.background = prevBg;
-    /* 导出只临时关 autoRotate，开关状态以恢复前为准：wasRotate 快照了导出开始那一刻的导演开/关，
-       导出期间用户在画布上动手也不会改开关（手势会关导演，但 beginExport 已快照，直接赋值会绕过同步）；
-       这里不调 setDirector เพราะ它会把 wasRotate=false 时本就不该改的 UI 刷一遍——其实两者等价，
-       只是快照赋值更直白地表达「导出完原样恢复」。 */
-    controls.autoRotate = wasRotate;
-    renderer.render(scene, camera);
-  };
-}
-document.getElementById('btn-export-frame').addEventListener('click', function () {
-  if (exportBusy || !rootObject()) return;
-  var restore = beginExport();
-  renderer.render(scene, camera);
-  renderer.domElement.toBlob(function (blob) {
-    restore();
-    if (blob) {
-      downloadBlob(blob, currentStem + '.png');
-      setExportStatus('已导出当前帧：' + currentStem + '.png，仅作离线对照，请不要放进 src/assets/；正式更新走改模型源后重跑构建。');
-    } else {
-      setExportStatus('导出失败：浏览器没有生成图片数据，请重试或换一个浏览器。');
-    }
-  }, 'image/png');
-});
-
-function exportSequence() {
+// 两种导出共享同一份场景。编码和分帧期间保持模型、动作、镜头与画布尺寸一致。
+async function exportImage(sequence) {
   var root = rootObject();
-  if (exportBusy || !root) return;
-  var fps = parseInt(document.getElementById('exp-fps').value, 10) || 12;
-  var hasClip = activeKind === 'clip' && !!(mixer && activeAction && activeClip && activeClip.duration > 0);
-  var total = hasClip ? Math.max(1, Math.round(activeClip.duration * fps)) : 24;
-  // 雪碧图一次拼进内存，帧数封顶 240，超出时提示改用更低帧率或更短片段
+  if (exportBusy || !root || viewport.getAttribute('aria-busy') === 'true') return;
+  var fps = Number(document.getElementById('exp-fps').value);
+  var hasClip = sequence && activeClip && activeClip.duration > 0;
+  var total = !sequence ? 1 : hasClip ? Math.max(1, Math.round(activeClip.duration * fps)) : 24;
   if (total > 240) {
-    setExportStatus('这个片段在 ' + fps + ' fps 下共有 ' + total + ' 帧，超过单次导出上限 240 帧。请降低帧率或截短片段后再导出。');
+    setExportStatus('共 ' + total + ' 帧，超过单次导出上限 240 帧。请降低帧率或截短片段后再导出。');
     return;
   }
+  var bg = scene.background;
+  var rotation = root.rotation.y;
+  var time = hasClip ? activeAction.time : 0;
+  var src = renderer.domElement;
   exportBusy = true;
-  var restore = beginExport();
-  var prevRotY = root.rotation.y;
-  var prevTime = hasClip ? activeAction.time : 0;
-  var srcCanvas = renderer.domElement;
-  var cellW = 640;
-  var cellH = Math.max(1, Math.round(cellW * srcCanvas.height / Math.max(1, srcCanvas.width)));
-  var cols = Math.min(total, 8);
-  var rows = Math.ceil(total / cols);
-  var sheet = document.createElement('canvas');
-  sheet.width = cols * cellW;
-  sheet.height = rows * cellH;
-  var ctx = sheet.getContext('2d');
-  var i = 0;
-  var btn = document.getElementById('btn-export-seq');
-  btn.disabled = true;
-
-  function step() {
-    var batchEnd = Math.min(total, i + 4);
-    while (i < batchEnd) {
-      if (hasClip) mixer.setTime(i / fps);
-      else root.rotation.y = prevRotY + (i / total) * Math.PI * 2;
-      renderer.render(scene, camera);
-      ctx.drawImage(srcCanvas, (i % cols) * cellW, Math.floor(i / cols) * cellH, cellW, cellH);
-      i++;
-    }
-    if (i < total) {
-      setExportStatus('正在渲染序列帧… ' + i + ' / ' + total + ' 帧');
-      setTimeout(step, 0);
-      return;
-    }
-    root.rotation.y = prevRotY;
-    if (hasClip) mixer.setTime(prevTime);
-    restore();
-    sheet.toBlob(function (blob) {
-      exportBusy = false;
-      btn.disabled = false;
-      if (blob) {
-        var name = currentStem + '-' + (hasClip ? (activeClip.name || 'anim') : 'turntable') + '-sheet-'
-          + cols + 'x' + rows + '.png';
-        downloadBlob(blob, name);
-        setExportStatus('已导出序列帧雪碧图：' + name + '（' + total + ' 帧，按 ' + fps + ' fps）' +
-          (hasClip ? '' : '。当前模型没有可用动作，这组是绕竖轴旋转一周的帧。') +
-          '仅作离线对照，请不要放进 src/assets/；命名规范见 models/README.md。');
-      } else {
-        setExportStatus('导出失败：浏览器没有生成图片数据，请重试或换一个浏览器。');
+  controls.enabled = false;
+  lockViewer(true);
+  try {
+    if (document.getElementById('exp-transparent').checked) scene.background = null;
+    var output = src;
+    var name = currentStem;
+    if (sequence) {
+      var w = 640;
+      var h = Math.max(1, Math.round(w * src.height / src.width));
+      var cols = Math.min(total, 8);
+      var rows = Math.ceil(total / cols);
+      output = document.createElement('canvas');
+      output.width = cols * w;
+      output.height = rows * h;
+      var ctx = output.getContext('2d');
+      if (!ctx) throw new Error('画布过大，请降低帧率');
+      for (var i = 0; i < total; i++) {
+        if (i % 4 === 0) {
+          setExportStatus('正在渲染序列帧… ' + i + ' / ' + total + ' 帧');
+          await new Promise(function (resolve) { setTimeout(resolve, 0); });
+        }
+        if (hasClip) mixer.setTime(i / fps);
+        else root.rotation.y = rotation + (i / total) * Math.PI * 2;
+        renderer.render(scene, camera);
+        ctx.drawImage(src, (i % cols) * w, Math.floor(i / cols) * h, w, h);
       }
-    }, 'image/png');
+      name += '-' + (hasClip ? activeClip.name : 'turntable') + '-sheet-' + cols + 'x' + rows;
+    } else {
+      renderer.render(scene, camera);
+    }
+    var blob = await new Promise(function (resolve) { output.toBlob(resolve, 'image/png'); });
+    if (!blob) throw new Error('浏览器未生成图片，请降低帧率后重试');
+    downloadBlob(blob, name + '.png');
+    setExportStatus('已导出 ' + name + '.png' + (sequence ? '（' + total + ' 帧，' + fps + ' fps）' : '') + '，仅供离线对照。');
+  } catch (err) {
+    setExportStatus('导出失败：' + err.message);
+  } finally {
+    exportBusy = false;
+    lockViewer(false);
+    controls.enabled = true;
+    scene.background = bg;
+    root.rotation.y = rotation;
+    if (hasClip) mixer.setTime(time);
+    resize();
   }
-  setExportStatus('正在渲染序列帧… 0 / ' + total + ' 帧');
-  step();
 }
-document.getElementById('btn-export-seq').addEventListener('click', exportSequence);
+document.getElementById('btn-export-frame').addEventListener('click', function () { exportImage(false); });
+document.getElementById('btn-export-seq').addEventListener('click', function () { exportImage(true); });
 
 /* ?model= 深链接 */
 var qModel = new URLSearchParams(location.search).get('model');
-if (qModel) {
-  // 深链接只给了模型没带 char 时，按模型所属物体补上预选：
-  // renderModelList 的预选依赖 activeModelSrc，而深链接在 init 之后才 loadFromURL，
-  // 先在这里把物体记下来，状态行与物体高亮随后即可按它渲染，不必等回调。
-  if (modelState.cat === 'chars' && !modelState.char) {
-    var dm = null;
-    (M.models || []).forEach(function (x) { if (x.src === qModel) dm = x; });
-    var dcid = dm ? charOf(dm.stem) : '';
-    if (dcid) modelState.char = dcid;
-  }
-  loadFromURL(qModel, qModel);
-  // loadFromURL 只同步高亮、不重渲染模型条；深链接预选的物体要在此补一次渲染，
-  // 否则物体高亮与状态行都停在 init 时的未选态（init 在深链接登记之前已跑完）。
-  if (modelState.cat === 'chars' && modelState.char) renderModelList();
+if (qModel) loadFromURL(qModel, qModel);
+else if (modelState.cat !== 'all') {
+  var initial = modelListEl.querySelector('.on') || modelListEl.querySelector('button');
+  if (initial) initial.click();
 }
 
 function tick() {
   requestAnimationFrame(tick);
   var dt = Math.min(clock.getDelta(), 0.05);
-  if (mixer && playing && activeAction && activeKind === 'clip' && !exportBusy) {
+  if (exportBusy) return;
+  if (mixer && playing && !scrubbing && activeAction && activeKind === 'clip') {
     mixer.update(dt);
-    if (!scrubbing && activeClip) {
+    if (activeClip) {
       animRange.value = String(activeAction.time % (activeClip.duration || 1));
       animTime.textContent = (activeAction.time % (activeClip.duration || 1)).toFixed(2) +
         ' / ' + (activeClip.duration || 0).toFixed(2) + 's';

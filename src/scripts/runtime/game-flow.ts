@@ -443,7 +443,7 @@ export function createGameFlow(ports: FlowPorts) {
           interest: 5000,
           debtLeft: 494080,
         },
-        () => undefined,
+        goHub,
       );
     } else if (which === 'results') {
       show('results');
@@ -461,9 +461,9 @@ export function createGameFlow(ports: FlowPorts) {
           dead: false,
           time: 95,
         },
-        () => undefined,
+        goNight,
       );
-    }
+    } else showTitleOnly();
   }
 
   return {

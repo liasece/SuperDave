@@ -21,7 +21,7 @@
   <div class="gallery-grid" id="grid"></div>
   <div class="empty" id="empty" hidden>
     <code>tools/shots/</code> 里还没有截图。运行 <code>make shots</code>（或先 <code>npm run build</code> 再 <code>node tools/shots_test.ts</code>）
-    生成截图，然后运行 <code>python3 tools/preview_manifest.py</code> 刷新清单。
+    生成截图，然后运行 <code>make preview</code> 刷新清单。
   </div>
 </main>
 
@@ -47,7 +47,14 @@
     var sizeTxt = s.size ? s.size.w + '×' + s.size.h : '尺寸未知';
     fig.innerHTML = '<img loading="lazy" src="' + S.esc(s.src) + '" alt="' + S.esc(s.file) + '">' +
       '<figcaption><span>' + S.esc(s.file) + '</span><span>' + sizeTxt + ' · ' + S.fmtBytes(s.bytes) + '</span></figcaption>';
-    fig.addEventListener('click', function () {
+    fig.querySelector('img').addEventListener('error', function () {
+      fig.className = 'empty';
+      fig.removeAttribute('role');
+      fig.removeAttribute('tabindex');
+      fig.replaceChildren(s.file + ' 未找到。请运行 make shots 和 make preview 后刷新。');
+    });
+    S.bindCard(fig, function () {
+      if (!fig.querySelector('img')) return;
       document.getElementById('shot-img').src = s.src;
       document.getElementById('shot-cap').textContent = s.file + ' · ' + sizeTxt + ' · ' + S.fmtBytes(s.bytes);
       if (typeof dlg.showModal === 'function') dlg.showModal(); else dlg.setAttribute('open', '');

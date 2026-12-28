@@ -28,6 +28,7 @@ const bubbles = Array.from({ length: 9 }, (_, i) => ({
 <template>
   <div
     class="title-screen"
+    :inert="uiProjection.confirmResetOpen"
     style="position:absolute;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;text-align:center;box-sizing:border-box;padding:24px;background:linear-gradient(180deg,#0e5e91 0%,#0a3f6b 45%,#06263f 75%,#031424 100%);"
   >
     <div class="title-scene">

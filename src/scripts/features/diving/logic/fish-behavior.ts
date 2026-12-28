@@ -22,6 +22,7 @@ export function createFishBehavior(
 
   function updateFishes(dt: number) {
     for (const f of dive.fishes) {
+      if (dive.finished || dive.player.anim.deadT > 0) return;
       f.t += dt;
       if (f.isBoss) { updateBoss(f, dt); continue; }
       const def = deps.data.fish[f.id];
@@ -43,8 +44,11 @@ export function createFishBehavior(
         const rrA = (f.w + f.h) / 4;
         if (Math.hypot(dive.player.x - f.x, dive.player.y - f.y) < rrA + 24) {
           if (capture(f, 3)) f.dead = true;
-        } else if (f.sleepT <= 0) {
+          else f.sleepT = 0; // 满仓时放生，避免每帧对同一条鱼重试。
+        }
+        if (!f.dead && f.sleepT <= 0) {
           f.asleep = false;
+          f.netT = 0;
           /* 麻醉后漂浮（第37条）：醒来先进 1.2s 眩晕窗口（drawFish 中旋圈+慢漂），
            * 而非立刻恢复全速巡游；窗口内 swim 位移乘 0.3（见 swim 分支）。 */
           f.wakeT = 1.2;   // 眩晕窗口时长保持原值（玩法节奏），仅旋圈帧钟放缓

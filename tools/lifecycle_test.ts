@@ -1,4 +1,4 @@
-/** 一晚的消耗与收入必须一起保存。交互用真正的界面，只有备料和做菜时钟使用测试入口。 */
+/** 验证结算、读档、输入归属和启动入口。交互用真正的界面，备料和做菜时钟使用测试入口。 */
 import assert from 'node:assert/strict';
 import { GAME_URL, launchSession } from './cdp.ts';
 
@@ -127,6 +127,34 @@ try {
     Save.save = state => { days.push(state.day); write(state); };
     try { Game.jump('sleep'); return days; } finally { Save.save = write; }
   })()`), [2], '跨日只持久化一次');
+
+  await ev("Game.jump('dive'); document.querySelector('#sound-toggle').focus()");
+  await s.tapKey('Space', 32);
+  assert.deepEqual(await ev('[SFX.enabled, Diving.debugState.harpoons]'), [true, 0], '空格只激活焦点按钮');
+  const point = await ev(`(() => {
+    const r = document.querySelector('#sound-toggle').getBoundingClientRect();
+    return { x: r.left + r.width/2, y: r.top + r.height/2 };
+  })()`);
+  for (const type of ['mousePressed', 'mouseReleased']) {
+    await s.send('Input.dispatchMouseEvent', { type, ...point, button: 'left', clickCount: 1 });
+  }
+  await s.keyDown('KeyM', 77);
+  assert.deepEqual(await ev('[SFX.enabled, Diving.debugState.chartOpen]'), [false, true]);
+  await s.tapKey('KeyP', 80);
+  assert.equal(await ev('Diving.debugState.chartOpen'), false, '暂停应当释放持续按键');
+  await s.keyUp('KeyM', 77);
+  await s.tapKey('KeyP', 80);
+  await s.tapKey('Space', 32);
+  assert.equal(await ev('SFX.enabled'), false, '鼠标点击后空格应回到游戏');
+
+  for (const [entry, next] of [['results', 'boat-night'], ['night', 'hub']]) {
+    await s.navigate(GAME_URL + '?autostart=' + entry);
+    await s.ready(`Game.state === '${entry}'`, 10000);
+    await click('.modal .btn-primary');
+    await s.ready(`Game.state === '${next}'`, 10000, '直达结算后仍可继续');
+  }
+  await s.navigate(GAME_URL + '?autostart=unknown');
+  await s.ready("!!document.querySelector('.title-buttons')", 10000, '无效直达参数回到标题');
   assert.deepEqual(s.errors, []);
   console.log('餐厅与潜水离场、显示设置、读档、临时存档、场景激活与跨日保存通过');
 } finally {

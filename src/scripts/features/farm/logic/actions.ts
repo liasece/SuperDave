@@ -131,7 +131,7 @@ export function createFarmActions(
     if (plot.crop) { deps.ui.toast('这块地已经种了', 'bad'); return; }
     s.cash -= cost;
     farm.session.spent += cost;
-    s.farm.plots[farm.sel.kelp] = { crop: id, plantedDay: s.day, stage: 0 };
+    s.farm.plots[farm.sel.kelp] = { ...plot, crop: id, plantedDay: s.day, stage: 0 };
     persist(s);
     deps.sfx.play('buy');
     deps.ui.toast('播种：' + data.name, 'good');
@@ -233,7 +233,7 @@ export function createFarmActions(
     const flyCropId = info.cropId;
     farm.session.cashGain += price;
     farm.session.crops += 1;
-    s.farm.plots[i] = { crop: null, plantedDay: s.day, stage: 0 };
+    s.farm.plots[i] = { ...plot, crop: null, plantedDay: s.day, stage: 0 };
     persist(s);
     deps.sfx.play('coin');
     deps.ui.toast('收获 ' + info.name + '，入账 ' + fmt(price) + ' 円', 'good');
@@ -246,7 +246,7 @@ export function createFarmActions(
     const plot = plotAt(s, i);
     if (!plot || !plot.crop) { deps.ui.toast('这块地是空的', 'info'); return; }
     const oldCrop = plot.crop;
-    s.farm.plots[i] = { crop: null, plantedDay: s.day, stage: 0 };
+    s.farm.plots[i] = { ...plot, crop: null, plantedDay: s.day, stage: 0 };
     persist(s);
     deps.ui.toast('铲除作物', 'info');
     /* #86 铲除：根系翻出尘土——土褐大粒向外翻飞，作物色小粒混入；

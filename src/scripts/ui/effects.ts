@@ -33,6 +33,7 @@ export function createEffects() {
     lastBannerDepth = 0;
     uiProjection.feedbacks.splice(0, uiProjection.feedbacks.length);
     uiProjection.rewardFlies.splice(0, uiProjection.rewardFlies.length);
+    uiProjection.rewardStars.length = 0;
   }
 
   function resetFade() {
@@ -165,7 +166,7 @@ export function createEffects() {
     later(() => {
       const idx = uiProjection.rewardFlies.findIndex((x) => x.id === id);
       if (idx >= 0) uiProjection.rewardFlies.splice(idx, 1);
-    }, 1050);
+    }, 1500);
   }
 
   return { toast, zoneBanner, sceneFade, feedbackBurst, rewardFly, clearScene, clearToasts, resetFade };

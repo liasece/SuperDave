@@ -16,7 +16,7 @@
   <h1>鱼类图鉴预览</h1>
   <p class="sub">按海域分组的全部鱼类。默认每张卡片衬在该海域真实背景图上，方便看贴图在游戏水色里的辨识度；
   关掉「海域背景」就回到统一底色核对鱼体本身。价格、稀有度、行为与降落描述都直接读自鱼种表，
-  也就是 <code>src/js/data.js</code> 里 <code>DATA.fish</code> 的当前值。</p>
+  也就是 <code>src/scripts/data/game-data.ts</code> 里 <code>DATA.fish</code> 的当前值。</p>
 
   <div class="toolbar">
     <span id="zone-chips"></span>
@@ -30,9 +30,9 @@
 
   <div class="note">
     <b>关于 Boss</b>：巨镰帝王蟹与巨齿鲨有独立的 <code>fish/</code> 贴图，列在这里的 Boss 组。
-    另两个 Boss——三阶段巨奇虾与限定大白鲨——在 <code>diving.js</code> 的 Boss 配置里共用其他鱼的战利品贴图，
+    另两个 Boss——三阶段巨奇虾与限定大白鲨——在 <code>features/diving</code> 的 Boss 配置里共用其他鱼的战利品贴图，
     它们本身没有单独的鱼文件，所以不会出现在本页。稀有度档位对应的游戏内绘制宽为
-    1 星 84px、2 星 120px、3 星 165px、4 星 210px（Boss 为 430px 起），清单生成时已按源码解析进每条鱼。
+    1 星 120px、2 星 180px、3 星 240px、4 星 300px（Boss 为 420px 起），清单生成时已按源码解析进每条鱼。
   </div>
 </main>
 
@@ -42,6 +42,7 @@
 <script>
 (function () {
   var S = window.PreviewShared, M = S.manifest();
+  if (S.emptyAssets(document.getElementById('groups'), 'fish')) return;
   var byKey = S.assetByKey();
   var ZONES = [
     ['shallow', '浅海', 'scene:bg_shallow', '0–220m，珊瑚礁与练手鱼群'],
@@ -81,7 +82,8 @@
     var el = document.createElement('article');
     el.className = 'card clickable fish-card use-zone';
     el.dataset.key = a.key;
-    var bgSrc = f.boss ? (ZONE_BG_SRC[fishOf(a).zone] || ZONE_BG_SRC.deep) : ZONE_BG_SRC[f.zone];
+    var bgSrc = ZONE_BG_SRC[f.zone] || (f.boss && ZONE_BG_SRC.deep);
+    el.classList.toggle('use-zone', !!bgSrc && document.getElementById('use-zone').checked);
     el.innerHTML =
       (bgSrc ? '<div class="zonebg"><img loading="lazy" src="' + S.esc(bgSrc) + '" alt=""></div>' : '') +
       '<div class="imgbox"><img loading="lazy" src="' + S.esc(a.src) + '" alt="' + S.esc(a.name) + '"></div>' +
@@ -96,7 +98,7 @@
       '<span class="file">' + S.esc(a.file) + ' · ' + (a.vbW || '?') + '×' + (a.vbH || '?') + ' 格' +
       (a.gameScale ? ' · 游戏内 ' + a.gameScale.w + '×' + a.gameScale.h + 'px' : '') + '</span>' +
       '</div></div>';
-    el.addEventListener('click', function () { S.openAssetDetail(a.key); });
+    S.bindCard(el, function () { S.openAssetDetail(a.key); });
     return el;
   }
 
@@ -113,21 +115,13 @@
       sec.innerHTML = '<h2>' + S.esc(z[1]) + '<span class="count">' + list.length + ' 种 · ' + S.esc(z[3]) + '</span></h2>' +
         '<div class="grid"></div>';
       var g = sec.querySelector('.grid');
-      g.style.gridTemplateColumns = 'repeat(auto-fill,minmax(220px,1fr))';
       list.forEach(function (a) { g.appendChild(fishCard(a)); });
       groupsEl.appendChild(sec);
     });
     document.getElementById('result-count').textContent = '显示 ' + total + ' 种';
   }
-  document.getElementById('use-zone').addEventListener('change', function (e) {
-    S.$$('.zonebg').forEach(function (el) { el.style.display = e.target.checked ? '' : 'none'; });
-  });
-  var zoom = document.getElementById('zoom');
-  zoom.addEventListener('input', function () {
-    S.$$('.grid', groupsEl).forEach(function (g) {
-      g.style.gridTemplateColumns = 'repeat(auto-fill,minmax(' + zoom.value + 'px,1fr))';
-    });
-  });
+  document.getElementById('use-zone').addEventListener('change', render);
+  S.bindZoom(document.getElementById('zoom'), groupsEl);
   render();
 })();
 </script>

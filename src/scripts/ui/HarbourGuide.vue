@@ -37,7 +37,7 @@ const places = [
 const transaction = ref('');
 const journal = computed(() => uiProjection.panel.id === 'harbour');
 function open(name: string) {
-  if (tab.value !== name) transaction.value = '';
+  if (!journal.value || tab.value !== name) transaction.value = '';
   tab.value = name;
   uiProjection.panel.id = 'harbour';
 }
@@ -45,8 +45,9 @@ function close() {
   if (journal.value) uiProjection.panel.id = null;
 }
 function keys(e: KeyboardEvent) {
+  if (e.repeat || e.isComposing || e.altKey || e.ctrlKey || e.metaKey) return;
   if (e.code === 'Escape' && journal.value) close();
-  else if (e.code === 'KeyJ' && !e.repeat) journal.value ? close() : open('航海日志');
+  else if (e.code === 'KeyJ') journal.value ? close() : open('航海日志');
 }
 onMounted(() => window.addEventListener('keydown', keys));
 onBeforeUnmount(() => window.removeEventListener('keydown', keys));
@@ -59,7 +60,7 @@ function trade(action: string, id?: string) {
 </script>
 
 <template>
-  <section class="harbour-ui">
+  <section class="harbour-ui" :class="{ browsing: journal }">
     <div v-if="!journal" class="trip-bar">
       <div class="mission">
         <b>{{ title }}</b><span>余债 {{ yen(view.debt) }}　冰柜 {{ view.onboard }}/{{ view.limit }}</span>
@@ -189,4 +190,39 @@ small {display:block;margin-top:5px;font-weight:500;font-size:14px}
 .stock {border-top:1px solid #29566d;padding:7px 0}
 .stock b {width:240px}
 .stock button {padding:8px 15px}
+
+@media (max-width: 1150px), (max-height: 650px) {
+  .book { display: flex; flex-direction: column; max-height: 100%; max-width: 100%; min-width: 0; }
+  header, .balance, .track, .route, .stock { flex-wrap: wrap; }
+  header { gap: 6px; padding: 10px; }
+  header span { font-size: 14px; }
+  .page { max-height: none; padding: 14px; }
+  .route div { flex: 1 0 130px; }
+  .history { display: grid; grid-template-columns: repeat(5,1fr); gap: 5px; margin: 15px 0; }
+  .history b { grid-column: 1/-1; width: auto; }
+  .history span { font-size: 12px; }
+  .places { grid-template-columns: repeat(auto-fit,minmax(min(210px,100%),1fr)); }
+  .places button { padding: 12px; }
+  .book button { font-size: 15px; padding: 9px 10px; }
+  .balance span:empty { display: none; }
+  .project { flex-wrap: wrap; gap: 10px; }
+  .stock b { width: auto; flex: 1 0 60%; }
+}
+@media (max-width: 640px) {
+  header { display: grid; grid-template-columns: 1fr 1fr; }
+  header span { grid-column: 1/-1; grid-row: 1; margin: 0; }
+  .book .dismiss { grid-column: 1/-1; padding: 6px; }
+}
+@media (max-aspect-ratio: 4/5) and (min-height: 520px) {
+  .trip-bar { bottom: max(8px,env(safe-area-inset-bottom)); left: 6px; right: 6px; padding: 8px;
+    display: grid; grid-template-columns: repeat(6,1fr); gap: 6px; max-height: calc(50% - 28.125vw - 12px); overflow: auto; }
+  .mission { grid-column: 1/-1; }
+  .mission b { display: block; font-size: 16px; }
+  .mission p { font-size: 14px; }
+  .trip-bar button { grid-column: span 2; padding: 10px 2px; font-size: 14px; }
+  .trip-bar [data-port] { grid-column: span 3; }
+  .trip-bar button:nth-child(5):last-child { grid-column: 1/-1; }
+  kbd { display:none; }
+}
+
 </style>

@@ -41,16 +41,18 @@ function newPond(i: number): PondEntry {
 /* 池塘条目对外统一成 { eggs, adults }；同时兼容早期可能写成的数字或
    { count } / { n } 形态，避免旧数据把玩法卡死。 */
 function normalizePond(pondIn: unknown, i: number, queries: FarmQueries): PondEntry {
-  const pond = (pondIn && typeof pondIn === 'object' ? pondIn : newPond(i)) as PondEntry;
+  const pond = (pondIn && typeof pondIn === 'object' && !Array.isArray(pondIn) ? pondIn : newPond(i)) as PondEntry;
   if (typeof pond.unlocked !== 'boolean') pond.unlocked = i === 0;
   pond.level = queries.clamp(Math.round(queries.num(pond.level, 1)), 1, MAX_POND_LEVEL);
   if (!pond.fish || typeof pond.fish !== 'object' || Array.isArray(pond.fish)) pond.fish = {};
+  // 旧档可能超过当前池塘容量，收获时仍可卖出。以满级容量限制单种星级数组的分配长度。
+  const limit = queries.pondCap(i, { ...pond, level: MAX_POND_LEVEL });
   for (const id of Object.keys(pond.fish)) {
     const e = pond.fish[id] as unknown;
     let eggs = 0, adults = 0;
     let rawStars: unknown, rawEggStars: unknown;
     if (typeof e === 'number') {
-      adults = Math.max(0, Math.floor(e));
+      adults = Math.max(0, Math.floor(queries.num(e, 0)));
     } else if (e && typeof e === 'object') {
       const eo = e as Record<string, unknown>;
       eggs = Math.max(0, Math.floor(queries.num(eo.eggs, queries.num(eo.egg, 0))));
@@ -58,6 +60,8 @@ function normalizePond(pondIn: unknown, i: number, queries: FarmQueries): PondEn
       rawStars = eo.stars;
       rawEggStars = eo.eggStars;
     }
+    adults = Math.min(adults, limit);
+    eggs = Math.min(eggs, limit - adults);
     if (eggs <= 0 && adults <= 0) delete pond.fish[id];
     else {
       pond.fish[id] = {
@@ -88,7 +92,7 @@ function normalizePlot(plotIn: unknown, s: GameState, idx: number | undefined, q
     plot.nutrient = queries.clamp(plot.nutrient, 0, 1);
     return plot;
   };
-  if (!plotIn || typeof plotIn !== 'object') return finishKindNutrient({ crop: null, plantedDay: s.day, stage: 0 });
+  if (!plotIn || typeof plotIn !== 'object' || Array.isArray(plotIn)) return finishKindNutrient({ crop: null, plantedDay: s.day, stage: 0 });
   const plot = plotIn as PlotEntry;
   if (typeof plot.crop !== 'string' || !queries.cropDef(plot.crop)) {
     plot.crop = null;

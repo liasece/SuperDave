@@ -21,7 +21,8 @@ export function createDivingGear(
   function toggleTool(name: string): void {
     if (dive.finished || !dive.player) return;
     if (TOOL_KEYS.indexOf(name) < 0) return;
-    dive.shutter = false;
+    dive.toolPressed = false;
+    dive.keys.Space = false;
     if (dive.activeTool === name) {
       dive.activeTool = null;
       if (dive.player.anim) dive.player.anim.toolT = 0.52;   // 工具切换收拔动画起点（第28条）
@@ -56,7 +57,8 @@ export function createDivingGear(
       if (dive.effect() < dt * (dive.droneFxT > 0 ? 22 : 9)) {
         dive.bubbles.push({ x: dive.dronePos.x + (dive.effect() - 0.5) * 22, y: dive.dronePos.y + 8, r: 1.4 + dive.effect() * 2, vy: 30 + dive.effect() * 24, life: 1.65, seed: dive.effect() * 6.28 });
       }
-      if (dive.keys['Space'] && dive.dronePos.t > 0.4) {
+      if ((dive.toolPressed || dive.keys.Space) && dive.dronePos.t > 0.4) {
+        dive.toolPressed = false;
         dive.dronePos.t = 0;
         droneCapture();
       }
@@ -82,7 +84,7 @@ export function createDivingGear(
           if (d < best) { best = d; dive.photoTarget = f; }
         }
       }
-      if ((dive.shutter || dive.keys['Space']) && dive.photoT > 0.3) { dive.photoT = 0; dive.shutter = false; takePhoto(); }
+      if ((dive.toolPressed || dive.keys.Space) && dive.photoT > 0.3) { dive.photoT = 0; dive.toolPressed = false; takePhoto(); }
     }
   }
 

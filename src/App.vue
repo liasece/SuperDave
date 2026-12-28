@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, provide } from 'vue';
+import { computed, provide, onBeforeUnmount, onMounted, watch } from 'vue';
 import { uiProjection } from './scripts/stores/ui-projection';
 import type { UiIconDeps } from './scripts/ui/ui-icon';
 import type { GameData } from './scripts/support/types';
@@ -56,6 +56,23 @@ const pauseOpen = computed(() => props.paused());
 const soundOnState = computed(() => props.soundOn());
 const pixelText = computed(() => props.pixelLabel());
 
+// 确认框覆盖标题；菜单和暂停覆盖仍在场的控件。只允许退出可取消的面板，结算必须明确选择去向。
+function dismissPanel(event: KeyboardEvent) {
+  if (event.key !== 'Escape' || event.repeat || event.isComposing || event.defaultPrevented) return;
+  if (uiProjection.confirmResetOpen) props.panels.confirm(false);
+  else if (panel.value === 'pixel') props.panels.closePixel();
+  else if (['menu', 'dining', 'codex', 'photoAlbum'].includes(panel.value ?? '')) props.panels.close();
+  else if (pauseOpen.value) props.onResume();
+  else return;
+  event.preventDefault();
+}
+onMounted(() => window.addEventListener('keydown', dismissPanel));
+onBeforeUnmount(() => window.removeEventListener('keydown', dismissPanel));
+
+watch(() => uiProjection.confirmResetOpen, (open) => {
+  if (open) document.querySelector<HTMLButtonElement>('.overlay .btn-ghost')?.focus({ preventScroll: true });
+}, { flush: 'post' });
+
 function confirmMenu(payload: MenuConfirmPayload): void {
   props.onPlaySfx('menu');
   props.onMenuConfirm(payload);
@@ -87,13 +104,17 @@ function debugGo(id: string, name: string): void {
 
     <div
       v-if="(!uiProjection.panel.id || uiProjection.panel.id === 'title') && !pauseOpen && !uiProjection.confirmResetOpen"
-      class="game-settings"
-      :class="{ 'below-hud': ['farm', 'kelp', 'landfarm', 'village', 'minigame'].includes(uiProjection.debugNav.current) }"
+      class="settings-layer"
+      :class="{ 'title-settings': panel === 'title' }"
     >
-      <button id="pixel-size-toggle" type="button" title="调整画面像素粒度" @click="props.onOpenPixelSettings">{{ pixelText }}</button>
-      <button id="sound-toggle" type="button" :aria-pressed="soundOnState" @click="props.onToggleSound">
-        {{ soundOnState ? '🔊 音效' : '🔇 静音' }}
-      </button>
+      <div class="game-settings"
+        :class="{ 'below-hud': ['farm', 'kelp', 'landfarm', 'village', 'minigame'].includes(uiProjection.debugNav.current) }"
+      >
+        <button id="pixel-size-toggle" type="button" title="调整画面像素粒度" @click="props.onOpenPixelSettings">{{ pixelText }}</button>
+        <button id="sound-toggle" type="button" :aria-pressed="soundOnState" @click="props.onToggleSound">
+          {{ soundOnState ? '🔊 音效' : '🔇 静音' }}
+        </button>
+      </div>
     </div>
 
     <TitleScreen
@@ -139,6 +160,7 @@ function debugGo(id: string, name: string): void {
 </template>
 
 <style scoped>
+.settings-layer { position: absolute; inset: 0; pointer-events: none; z-index: 95; }
 .game-settings {
   position: absolute;
   top: 14px;
@@ -162,5 +184,11 @@ function debugGo(id: string, name: string): void {
 }
 .game-settings button:hover {
   background: #17556c;
+}
+@media (max-width: 1150px), (max-height: 650px) {
+  .title-settings .game-settings { top: max(10px,env(safe-area-inset-top)); right: max(12px,env(safe-area-inset-right)); }
+}
+@media (max-aspect-ratio: 4/5) and (min-height: 520px) {
+  .settings-layer .game-settings { top: max(10px,env(safe-area-inset-top)); right: max(12px,env(safe-area-inset-right)); }
 }
 </style>

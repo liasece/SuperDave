@@ -180,7 +180,7 @@ export function createRestaurantService(
   /* 脏桌计时与倒茶窗口同口径：火候判定占用点击时暂停计时，玩家结束判定后仍有机会清理。
    * 超时只扣一次并自动收盘释放座位，避免一张脏桌把座位永久堵死到打烊。 */
   function updateSeats(dt: number) {
-    for (var seat = 0; seat < CONFIG.MAX_SEATS; seat++) {
+    for (var seat = 0; seat < CONFIG.MAX_SEATS && !shop.night.closing; seat++) {
       if (!shop.night.seatDirty[seat] || shop.night.cook) continue;
       shop.night.dirtyTimer[seat] -= dt;
       if (shop.night.dirtyTimer[seat] > 0) continue;
@@ -198,7 +198,7 @@ export function createRestaurantService(
   }
 
   function updateCustomers(dt: number) {
-    for (var i = shop.night.customers.length - 1; i >= 0; i--) {
+    for (var i = shop.night.customers.length - 1; i >= 0 && !shop.night.closing; i--) {
       var c = shop.night.customers[i];
       updateCustomerAnim(c, dt);
       switch (c.state) {

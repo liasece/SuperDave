@@ -40,7 +40,7 @@
   <div id="groups"></div>
 
   <div class="note">
-    <b>尺寸与数据的对应关系</b>：每个图标在 <code>src/js/data.js</code> 里都有正式条目名（武器、护符、材料、作物、工具等），
+    <b>尺寸与数据的对应关系</b>：每个图标在 <code>src/scripts/data/game-data.ts</code> 里都有正式条目名（武器、护符、材料、作物、工具等），
     清单生成器把这些名字反查进了每个资源的「在数据里的名字」，详情弹窗里可以直接核对。
     护符的 8 种吊坠共用同一张 <code>icon_amulet.svg</code>，材料共用 <code>icon_material.svg</code>，
     作物共用 <code>icon_crop.svg</code>，迷你游戏共用 <code>icon_mini.svg</code>，这是当前的设计而非漏登记。
@@ -53,6 +53,7 @@
 <script>
 (function () {
   var S = window.PreviewShared, M = S.manifest();
+  if (S.emptyAssets(document.getElementById('groups'), 'ui')) return;
   var displaySize = 32;
   var q = '';
   var icons = M.assets.filter(function (a) { return a.cat === 'ui' && a.stem.indexOf('sushi_') !== 0; });
@@ -67,13 +68,13 @@
     el.className = 'card clickable';
     el.innerHTML =
       '<div class="imgbox" style="min-height:' + (px + 24) + 'px">' +
-      '<img loading="lazy" src="' + S.esc(a.src) + '" alt="' + S.esc(a.name) + '" class="icon-size-row" style="width:' + px + 'px;height:' + px + 'px"></div>' +
+      '<img loading="lazy" src="' + S.esc(a.src) + '" alt="' + S.esc(a.name) + '" class="icon-size-row" style="width:' + px + 'px;height:' + (px * (a.vbH || 1) / (a.vbW || 1)) + 'px"></div>' +
       '<div><div class="name">' + S.esc(a.name) + '</div><div class="meta">' +
       '<span class="file">' + S.esc(a.file) + '</span>' +
       '<span>' + (a.vbW || '?') + '×' + (a.vbH || '?') + ' 格 · ' + S.fmtBytes(a.bytes) +
       (a.usage && a.usage.length ? '<br>数据里叫「' + S.esc(a.usage.join('、')) + '」' : '') + '</span>' +
       '</div></div>';
-    el.addEventListener('click', function () { S.openAssetDetail(a.key); });
+    S.bindCard(el, function () { S.openAssetDetail(a.key); });
     return el;
   }
 

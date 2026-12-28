@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from 'vue';
+import { computed, watch } from 'vue';
 import { uiProjection } from '../stores/ui-projection';
 import UiIcon from './UiIcon.vue';
 import type { UiIconDeps } from './ui-icon';
@@ -60,38 +60,25 @@ const carryCapText = computed(() => `${(hud.value.carryCap > 0 ? hud.value.carry
 void computed(() => (hud.value.carryCap > 0 ? Math.min(1, hud.value.carryWeight / hud.value.carryCap) : 0));
 /* 捕获卡（截图左上）：capture() 写入投影后组件自己计时退场，连点捕获换新卡时重置计时。 */
 const card = computed(() => uiProjection.captureCard);
-const cardAge = ref(0);
-let cardShownAt = 0;
-let cardTimer: ReturnType<typeof setInterval> | null = null;
-/* 演示退场时长 4.2 秒（#52/#395）：原作未确认多卡策略，确认排队或覆盖前不改此常量，
- * 但 EffectsLayer 的 zone 横幅已与捕获卡互斥，见那边的优先级说明。 */
-const cardVisible = computed(() => !!card.value && cardAge.value < 4.2);
-watch(
-  () => card.value?.key,
-  (k) => {
-    if (k == null) return;
-    cardShownAt = Date.now();
-    cardAge.value = 0;
-    if (cardTimer) clearInterval(cardTimer);
-    cardTimer = setInterval(() => {
-      cardAge.value = (Date.now() - cardShownAt) / 1000;
-      if (cardAge.value >= 4.2 && cardTimer) { clearInterval(cardTimer); cardTimer = null; }
-    }, 100);
-  },
-  { immediate: true },
-);
-onBeforeUnmount(() => { if (cardTimer) clearInterval(cardTimer); });
+watch(card, (current, _, onCleanup) => {
+  if (!current) return;
+  // 卡片退场后同时解除对区域横幅的抑制，切场或换卡时取消上一次延时。
+  const timer = setTimeout(() => { uiProjection.captureCard = null; }, 4200);
+  onCleanup(() => clearTimeout(timer));
+}, { immediate: true });
 const cardStars = computed(() => Array.from({ length: 3 }, (_, i) => card.value ? i < card.value.stars : false));
 </script>
 
 <template>
   <div
     v-if="hud.visible"
+    class="dive-layer"
+    :inert="!!uiProjection.panel.id || uiProjection.topBar.paused"
     style="position:absolute;inset:0;pointer-events:none;z-index:10;"
   >
     <!-- 捕获提示卡（截图左上）：黄黑斜切卡，鱼名 + Rank + 星级 + 公斤 + NEW 角标；
          画法与原作一致：上半黄下半白、左缘斜切出图标口，NEW 红章压在右上转角。 -->
-    <div v-if="cardVisible && card" class="capture-card" :key="card.key">
+    <div v-if="card" class="capture-card" :key="card.key">
       <div class="capture-card-top">
         <span class="capture-fish-thumb">
           <UiIcon :deps="props.deps" :icon-key="'fish:' + card.fishId" :width="30" :height="30" :label="card.name" />
@@ -326,4 +313,17 @@ const cardStars = computed(() => Array.from({ length: 3 }, (_, i) => card.value 
   pointer-events: auto; font-size: 14px; padding: 8px 14px;
 }
 .dive-top-hud { opacity: .92; }
+
+@media (max-aspect-ratio: 4/5) and (min-height: 520px) {
+  .dive-end-btn { top: max(10px,env(safe-area-inset-top)); left: 8px; right: auto; margin: 0; padding: 9px 10px; }
+  .dive-o2-panel { left: 10px; bottom: calc(50% + 28.125vw + 6px); }
+  .dive-o2-ring { width: 84px; height: 84px; padding: 5px; }
+  .dive-o2-num { font-size: 25px; }
+  .dive-depth-num { font-size: 22px; }
+  .dive-depth-stack { padding: 4px 10px; }
+  .dive-carry, .dive-depth-zone { font-size: 13px; }
+  .dive-help { bottom: max(8px,env(safe-area-inset-bottom)); left: 8px; right: 8px; font-size: 14px; padding: 9px; }
+  .capture-card { top: calc(50% + 28.125vw); left: 10px; transform-origin: top left; scale: .8; }
+}
+
 </style>

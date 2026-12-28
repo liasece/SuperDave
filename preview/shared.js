@@ -47,16 +47,54 @@
       return (n / 1024 / 1024).toFixed(2) + " MB";
     }
     function manifest() {
-      return window.PREVIEW_MANIFEST || { assets: [], fish: {}, shots: [], models: [], totals: {} };
+      return window.PREVIEW_MANIFEST || {
+        assets: [],
+        fish: {},
+        shots: [],
+        models: [],
+        totals: { assets: 0, chars: 0, fish: 0, scene: 0, ui: 0, shots: 0, models: 0, bytes: 0 }
+      };
     }
     function assetByKey() {
-      var map = {};
+      var map = /* @__PURE__ */ Object.create(null);
       manifest().assets.forEach(function(a) {
         map[a.key] = a;
       });
       return map;
     }
+    function emptyAssets(host, cat) {
+      if (manifest().assets.some(function(a) {
+        return !cat || a.cat === cat;
+      })) return false;
+      var empty = document.createElement("div");
+      empty.className = "empty";
+      empty.innerHTML = '\u6682\u65E0 SVG \u8D44\u6E90\u3002\u6E38\u620F\u753B\u9762\u4F7F\u7528\u6A21\u578B\u5B9E\u65F6\u6E32\u67D3\uFF0C<a href="model3d.html' + (cat ? "?cat=" + cat : "") + '">\u67E5\u770B 3D \u6A21\u578B</a>\u3002';
+      host.replaceChildren(empty);
+      if (document.body.dataset.page !== "index.html") {
+        $$(".sub, .toolbar, main > .note").forEach(function(el) {
+          el.hidden = true;
+        });
+      }
+      return true;
+    }
+    function bindCard(el, open) {
+      el.setAttribute("role", "button");
+      el.tabIndex = 0;
+      el.addEventListener("click", open);
+      el.addEventListener("keydown", function(e) {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          open();
+        }
+      });
+    }
     function buildNav() {
+      if (!window.PREVIEW_MANIFEST) {
+        var error = document.createElement("div");
+        error.className = "note";
+        error.innerHTML = "\u8D44\u6E90\u6E05\u5355\u672A\u52A0\u8F7D\u3002\u8BF7\u8FD0\u884C <code>make preview</code> \u751F\u6210\u6E05\u5355\uFF0C\u518D\u5237\u65B0\u672C\u9875\u3002";
+        $("main").prepend(error);
+      }
       var page = document.body.getAttribute("data-page") || "index.html";
       $$("nav[data-nav]").forEach(function(nav) {
         nav.innerHTML = NAV.map(function(it) {
@@ -83,7 +121,7 @@
       if (a.gameScale) meta += "<span>\u6E38\u620F\u5185\u7EA6 " + a.gameScale.w + "\xD7" + a.gameScale.h + "px</span>";
       if (extraMeta) meta += extraMeta;
       el.innerHTML = imgBox(a) + '<div><div class="name">' + esc(a.name) + '</div><div class="meta">' + meta + "</div></div>";
-      el.addEventListener("click", function() {
+      bindCard(el, function() {
         openAssetDetail(a.key);
       });
       return el;
@@ -94,12 +132,24 @@
       dialogEl = document.createElement("dialog");
       dialogEl.id = "asset-dialog";
       document.body.appendChild(dialogEl);
+      dialogEl.addEventListener("close", function() {
+        setDetailKey(null);
+      });
       dialogEl.addEventListener("click", function(e) {
         var r = dialogEl.getBoundingClientRect();
         var inside = e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
         if (!inside) dialogEl.close();
       });
       return dialogEl;
+    }
+    function setDetailKey(key) {
+      var url = new URL(location.href);
+      if (key) url.searchParams.set("key", key);
+      else url.searchParams.delete("key");
+      try {
+        history.replaceState(null, "", url);
+      } catch (e) {
+      }
     }
     function row(k, v) {
       return v == null || v === "" ? "" : "<tr><th>" + esc(k) + "</th><td>" + v + "</td></tr>";
@@ -138,15 +188,15 @@
             copyBtn.textContent = "\u590D\u5236\u8D44\u6E90 key";
           }, 1400);
         };
-        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(a.key).then(done, done);
-        else done();
+        var failed = function() {
+          copyBtn.textContent = "\u590D\u5236\u5931\u8D25\uFF0C\u8BF7\u624B\u52A8\u590D\u5236\u4E0A\u65B9 key";
+        };
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(a.key).then(done, failed);
+        else failed();
       });
       if (typeof dlg.showModal === "function") dlg.showModal();
       else dlg.setAttribute("open", "");
-      try {
-        history.replaceState(null, "", location.pathname + "?key=" + encodeURIComponent(a.key));
-      } catch (e) {
-      }
+      setDetailKey(a.key);
     }
     function openFromQuery() {
       try {
@@ -159,7 +209,7 @@
       if (!inputEl || !gridEl) return;
       function apply() {
         var v = parseInt(inputEl.value, 10) || 190;
-        gridEl.style.gridTemplateColumns = "repeat(auto-fill,minmax(" + v + "px,1fr))";
+        gridEl.style.setProperty("--card-size", v + "px");
       }
       inputEl.addEventListener("input", apply);
       apply();
@@ -188,6 +238,8 @@
       assetByKey,
       assetCard,
       imgBox,
+      emptyAssets,
+      bindCard,
       openAssetDetail,
       bindZoom,
       bindImgBg,

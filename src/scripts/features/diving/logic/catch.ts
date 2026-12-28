@@ -13,7 +13,7 @@ export function createDivingFishing(
   dive: DivingSession,
   deps: Pick<GamePorts, 'data' | 'sfx' | 'ui'>,
   queries: DivingQueries,
-  { recordFish, storeCatch, addCash, addMaterial, drawAmulet }: Pick<DivingOutcome, 'recordFish' | 'storeCatch' | 'addCash' | 'addMaterial' | 'drawAmulet'>,
+  { recordFish, storeCatch, iceboxSpace, addCash, addMaterial, drawAmulet }: Pick<DivingOutcome, 'recordFish' | 'storeCatch' | 'iceboxSpace' | 'addCash' | 'addMaterial' | 'drawAmulet'>,
   { burst }: Pick<DivingEffects, 'burst'>,
   boss: Pick<DivingBoss, 'damageBoss'>,
 ) {
@@ -102,7 +102,11 @@ export function createDivingFishing(
     const weight = def.rarity >= 3 ? 3 : 1;
     const stored = storeCatch(fish.id, star, weight, derived().carryCap);
     if (stored === 'heavy' || stored === 'full') {
-      deps.ui.toast(stored === 'heavy' ? '载重已满，这条鱼放走了' : '冰柜已满。回港后可以在鱼市出售存货。', 'bad');
+      // 霰弹、范围命中和持续操作工具可能连续失败，按本次下潜时钟合并提示。
+      if (dive.elapsed >= dive.nextCapacityNotice) {
+        dive.nextCapacityNotice = dive.elapsed + 2;
+        deps.ui.toast(stored === 'heavy' ? '载重已满，这条鱼放走了' : '冰柜已满。回港后可以在鱼市出售存货。', 'bad');
+      }
       return false;
     }
     const { entry: ce, egg } = stored;
@@ -209,8 +213,16 @@ export function createDivingFishing(
         return !f.boss && f.rarity >= 3 && f.zone === zone.id;
       });
       const id = pool.length ? pool[Math.floor(dive.random() * pool.length)] : 'coelacanth';
-      recordFish(id, 2);
-      deps.ui.toast('宝箱开出稀有鱼：' + deps.data.fish[id].name + '！', 'good');
+      const fish = deps.data.fish[id];
+      if (iceboxSpace()) {
+        recordFish(id, 2);
+        deps.ui.toast('宝箱开出稀有鱼：' + fish.name + '！', 'good');
+      } else {
+        // 满柜时按战利品价格给现金，不登记入柜渔获，避免遇险后扣掉原有库存。
+        const value = Math.round(fish.price * (1 + am.cash));
+        addCash(value);
+        deps.ui.toast('冰柜已满，宝箱中的' + fish.name + '折现 ' + value + ' 円', 'info');
+      }
     } else {
       /* 护符获取：此前 owned 只能靠调试种子写入，面板里八件护符永远「未获得」。
        * 氧气箱分支里一半概率改为赠送一件未拥有的护符（直接入 owned，不自动装备）；
@@ -236,6 +248,7 @@ export function createDivingFishing(
       const hitPf = reefAt(hp.x, hp.y);
       const terrainHitNow = !hp.dead && hitPf !== null;
       for (const f of dive.fishes) {
+        if (f.dead) continue;
         const rr = (f.w + f.h) / 4 + PLAYER.harpoonRadius;
         if (Math.hypot(hp.x - f.x, hp.y - f.y) < rr) {
           if (hp.splash) { splashDamage(hp.x, hp.y, hp.dmg == null ? 1 : hp.dmg, hp.stars || 1); hp.dead = true; break; }

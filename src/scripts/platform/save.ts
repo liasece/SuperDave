@@ -48,17 +48,17 @@ export function createSave(deps: SaveDeps): SaveApi {
 
     load(): GameState | null {
       try {
-        const raw = localStorage.getItem(this.KEY);
+        let raw = localStorage.getItem(this.KEY);
         if (!raw) {
           // 新版本首次启动：旧键里可能还有 v1 存档，按迁移处理而不是当成无档。
           for (const key of this.LEGACY_KEYS) {
-            const legacy = localStorage.getItem(key);
-            if (legacy) return JSON.parse(legacy) as GameState;
+            raw = localStorage.getItem(key);
+            if (raw) break;
           }
-          return null;
+          if (!raw) return null;
         }
         const s = JSON.parse(raw) as GameState;
-        if (!s || typeof s.day !== 'number' || !s.upgrades) return null;
+        if (!s || !Number.isSafeInteger(s.day) || s.day < 1 || !s.upgrades) return null;
         const size = this.loadPixelSize();
         if (size !== undefined) s.settings = { ...(s.settings ?? { sound: false }), pixelSize: size };
         return s;

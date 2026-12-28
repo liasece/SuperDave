@@ -75,6 +75,7 @@ export function modelFrameId(image: CanvasImageSource): number | undefined {
 export function createModel3D(specs: ModelSpecs): Model3DApi {
   /* ---------- 懒初始化的渲染器/场景/相机（全游戏只建一套） ---------- */
   let renderer: THREE.WebGLRenderer | null = null;
+  let initializationFailed = false;
   let scene: THREE.Scene | null = null;
   let camera: THREE.OrthographicCamera | null = null;
 
@@ -90,6 +91,7 @@ export function createModel3D(specs: ModelSpecs): Model3DApi {
     finishFrame,
     releaseScene() {
       clearPredictions();
+      initializationFailed = false;
       // 布景几何只服务一个场景，人物和界面图标会跨场景复用。
       const geometries = new Set<THREE.BufferGeometry>();
       const materials = new Set<THREE.Material>();
@@ -191,13 +193,22 @@ export function createModel3D(specs: ModelSpecs): Model3DApi {
   const RENDER_MAX_DIM = 2560;
 
   function ensureGL(): boolean {
-    if (renderer) return true;
+    if (renderer) return api.ready;
+    // 同一场景的所有模型共享渲染器。创建失败时使用回退画面，换场后再试一次。
+    if (initializationFailed) return false;
     try {
       renderer = new THREE.WebGLRenderer({ antialias: false, alpha: true, preserveDrawingBuffer: true });
     } catch {
+      initializationFailed = true;
       return false;
     }
-    renderer.domElement.addEventListener('webglcontextlost', clearPredictions);
+    renderer.domElement.addEventListener('webglcontextlost', () => {
+      api.ready = false;
+      clearPredictions();
+    });
+    renderer.domElement.addEventListener('webglcontextrestored', () => {
+      api.ready = true;
+    });
     renderer.setPixelRatio(1);
     scene = new THREE.Scene();
     lightStudio(THREE, renderer, scene);
@@ -210,6 +221,7 @@ export function createModel3D(specs: ModelSpecs): Model3DApi {
     camera = new THREE.OrthographicCamera(-2, 2, 1.2, -1.2, 0.1, 100);
     camera.position.set(0, 0, 10);
     camera.lookAt(0, 0, 0);
+    api.ready = true;
     return true;
   }
 
@@ -459,6 +471,6 @@ export function createModel3D(specs: ModelSpecs): Model3DApi {
     return true;
   }
 
-  if (ensureGL()) api.ready = true;
+  ensureGL();
   return api;
 }

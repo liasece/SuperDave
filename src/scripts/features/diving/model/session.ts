@@ -21,7 +21,8 @@ export function createDivingSession() {
     discovered: new Set<number>(),
     rescued: false,
     survey: { stops: 0, steady: 0, portraits: [] as string[], fishName: '', zone: '' },
-    shutter: false,
+    toolPressed: false,
+    nextCapacityNotice: 0,
     save: null! as GameState, // start 传入本次下潜的工作状态
     mode: 'normal', // normal | boss
     bossId: null as string | null,

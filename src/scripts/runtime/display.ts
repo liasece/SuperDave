@@ -106,12 +106,10 @@ export function createDisplay(save: Pick<SaveApi, 'load' | 'loadPixelSize' | 'sa
   }
 
   function loadTitleSettings() {
-    applySoundEnabled(false);
+    setSoundEnabled(false);
     const stored = save.loadPixelSize() ?? save.load()?.settings?.pixelSize;
-    if (typeof stored === 'number' && Number.isFinite(stored)) {
-      pixelChoice = normalizePixelSize(stored);
-      applyPixelSize(pixelChoice);
-    }
+    pixelChoice = typeof stored === 'number' && Number.isFinite(stored) ? normalizePixelSize(stored) : null;
+    applyPixelSize(pixelChoice ?? PIXEL_DEFAULT);
   }
 
   function releaseScene() {

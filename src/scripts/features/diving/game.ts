@@ -40,15 +40,17 @@ export function createDivingGame(deps: Pick<GamePorts, 'data' | 'sfx' | 'ui'>) {
   const { spawnSnow } = motion;
 
   function update(dt: number): void {
-    if (dive.finished || !dive.player || chartOpen()) return;
+    if (dive.finished || !dive.player || chartOpen() || !(dt > 0) || !Number.isFinite(dt)) return;
     dive.elapsed += dt;
     dive.cooldownT = Math.max(0, dive.cooldownT - dt);
     dive.shakeT = Math.max(0, dive.shakeT - dt);
     dive.player.invuln = Math.max(0, dive.player.invuln - dt);
 
     swim(dt);
+    if (dive.finished || dive.player.anim.deadT > 0) return;
     population.updatePopulation(dt);
     updateFishes(dt);
+    if (dive.finished || dive.player.anim.deadT > 0) return;
     fishing.updateHits(dt);
     if (dive.mode === 'normal' && !dive.finished) recordStation(dive, deps, dt);
     gear.updateTools(dt);
@@ -59,24 +61,23 @@ export function createDivingGame(deps: Pick<GamePorts, 'data' | 'sfx' | 'ui'>) {
   function releaseInput() {
     dive.keys = {};
     dive.mouse.down = false;
-    dive.shutter = false;
+    dive.toolPressed = false;
   }
 
   function onKeyDown(e: KeyInput): void {
-    if (chartOpen()) return;
+    if (chartOpen() || dive.player?.anim.deadT > 0) return;
     dive.keys[e.code] = true;
     if (chartOpen()) {
       dive.mouse.down = false;
       dive.keys.Space = false;
+      dive.toolPressed = false;
       e.preventDefault?.();
       return;
     }
-    /* 相机模式下空格是快门键：旧版同一事件先调 fireHarpoon 再在 update 里拍照，
-     * 玩家按快门会先打死鱼再去拍它；现改为相机模式阻断开火，只记录快门意图，
-     * 实际拍摄仍由 updateTools 在节流到期后执行，避免连拍刷计数。 */
+    // 空格和点击都只操作当前工具。即使两帧之间已经松开，也保留一次操作。
     if (e.code === 'Space') {
-      if (dive.activeTool === 'camera') {
-        if (!e.repeat) dive.shutter = true;
+      if (dive.activeTool) {
+        if (!e.repeat) dive.toolPressed = true;
       } else {
         fireHarpoon();
       }
@@ -178,7 +179,8 @@ export function createDivingGame(deps: Pick<GamePorts, 'data' | 'sfx' | 'ui'>) {
     dive.rescued = false;
     dive.survey = { stops: dive.save.voyage?.stops || 0, steady: 0, portraits: [],
       fishName: leg ? deps.data.fish[leg.fish].name : '', zone: leg ? deps.data.fish[leg.fish].zone : '' };
-    dive.shutter = false;
+    dive.toolPressed = false;
+    dive.nextCapacityNotice = 0;
     dive.ripples = [];
     dive.capGhosts = [];
     dive.meleeArcs = [];
@@ -241,12 +243,11 @@ export function createDivingGame(deps: Pick<GamePorts, 'data' | 'sfx' | 'ui'>) {
   }
 
   function onClick(x: number, y: number): void {
-    if (chartOpen()) return;
+    if (chartOpen() || dive.player?.anim.deadT > 0) return;
     dive.mouse.x = x;
     dive.mouse.y = y;
-    /* 与 onDown 同规则：相机模式点击只记快门意图，不发射鱼叉。 */
-    if (dive.activeTool === 'camera') {
-      dive.shutter = true;
+    if (dive.activeTool) {
+      dive.toolPressed = true;
       return;
     }
     fireHarpoon();
